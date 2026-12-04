@@ -171,7 +171,7 @@ export function DnsApplicationForm({ operation = "CREATE", applicantName = "" }:
 
   if (unitResource.loading) return <LoadingPanel label="正在確認單位與申請權限…" />;
   if (unitResource.error) return <ResourceError message={unitResource.error} retry={unitResource.reload} />;
-  if (!selectedUnit) return <EmptyState title={workspace.active ? "此單位目前無法申請" : "尚未加入單位"} description={workspace.active ? "須加入已啟用的單位才能申請。請聯絡單位管理員確認權限。" : "請提供學號給單位管理員或系統管理員，由管理員將你加入單位。"} action={<Link className="button" href="/dns">查看單位 DNS</Link>} />;
+  if (!selectedUnit) return <EmptyState title={workspace.active ? "此單位目前無法申請" : "尚未加入單位"} description={workspace.active ? "須加入已啟用的單位才能申請。請聯絡單位管理員確認權限。" : "請提供帳號給單位管理員或系統管理員，由管理員將你加入單位。"} action={<Link className="button" href="/dns">查看單位 DNS</Link>} />;
 
   return <>{policyResource.error && <ResourceError message="無法取得申請規則，暫時無法送出申請。" retry={policyResource.reload} />}<p className="sr-only" role="status">{policyResource.loading ? "載入申請規則…" : ""}</p><form className="card dns-application" onSubmit={submit} onChange={() => { dirty.current = true; }} aria-label={claiming ? "DNS 歸屬申請" : "申請 DNS"} aria-busy={pending}>
     <div className="modal-body">

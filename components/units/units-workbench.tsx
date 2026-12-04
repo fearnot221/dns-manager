@@ -48,7 +48,7 @@ export function UnitsWorkbench({ systemAdmin, mode = "manage" }: { systemAdmin: 
     {mode === "manage" && <PageHeader title="單位管理" actions={<>{systemAdmin && <button className="button primary" onClick={() => setCreating(true)}><Plus size={16} aria-hidden="true" />建立單位</button>}<button className="button" disabled={loading} onClick={() => { void reload(); router.refresh(); }} aria-label="重新載入單位"><RefreshCw size={16} className={loading ? "spin" : ""} aria-hidden="true" /></button></>} />}
     {loading && !data && <LoadingPanel label="正在載入單位…" />}
     {error && <ResourceError message={error} retry={reload} />}
-    {!!data && !error && !units.length && <div className="card"><EmptyState title={mode === "manage" ? "尚無可管理的單位" : "尚未加入單位"} description={mode === "manage" && systemAdmin ? "可先建立單位，之後再透過學號指定管理人或新增使用者。" : mode === "manage" ? "目前單位未授予管理權限。若你管理其他單位，請切換至該單位的工作區。" : "請將學號提供給單位管理員，由管理員將你加入單位。"} /></div>}
+    {!!data && !error && !units.length && <div className="card"><EmptyState title={mode === "manage" ? "尚無可管理的單位" : "尚未加入單位"} description={mode === "manage" && systemAdmin ? "可先建立單位，之後再透過帳號指定管理人或新增使用者。" : mode === "manage" ? "目前單位未授予管理權限。若你管理其他單位，請切換至該單位的工作區。" : "請將帳號提供給單位管理員，由管理員將你加入單位。"} /></div>}
     {!error && active && <div ref={layout} style={{ minHeight: minimumHeight }} className={units.length > 1 ? "unit-layout" : "unit-layout unit-layout-single"}>{units.length > 1 && <UnitSelector units={units} activeId={active.id} onSelect={selectUnit} />}<UnitDetail key={active.id} id={active.id} mode={mode} onMembershipChanged={async () => { await reload(); router.refresh(); }} /></div>}
     {creating && <UnitEntryDialog onClose={() => setCreating(false)} onSaved={async (result) => { setCreating(false); setSelected(result.unit.id); toast.success("已建立單位"); await reload(); router.refresh(); }} />}
   </>;
@@ -86,9 +86,9 @@ function UnitSelector({ units, activeId, onSelect }: { units: Unit[]; activeId: 
 }
 
 function UnitEntryDialog({ onClose, onSaved }: { onClose: () => void; onSaved: (result: { unit: { id: string; name: string } }) => Promise<void> }) {
-  return <ActionDialog title="建立單位" description="可透過學號預先指定管理人，首次登入後自動取得管理權限。" label="建立單位" onClose={onClose} submit={async (form) => {
+  return <ActionDialog title="建立單位" description="可透過帳號預先指定管理人，首次登入後自動取得管理權限。" label="建立單位" onClose={onClose} submit={async (form) => {
     const result = await apiRequest<{ unit: { id: string; name: string } }>("/api/units", jsonRequest("POST", { action: "create", name: form.get("name"), managerStudentId: form.get("managerStudentId"), note: form.get("note"), department: form.get("department"), location: form.get("location"), extension: form.get("extension"), advisor: form.get("advisor") })); await onSaved(result);
-  }}>{(error, errorId) => <><label>單位名稱<input name="name" required maxLength={100} aria-invalid={!!error} aria-describedby={error ? errorId : undefined} /></label><label>所屬系所／組別<Select name="department" aria-label="所屬系所／組別" options={departmentOptions} /></label><UnitProfileFields error={error} errorId={errorId} /><label>管理人學號（選填）<input name="managerStudentId" maxLength={100} autoComplete="off" spellCheck={false} aria-invalid={!!error} aria-describedby={error ? errorId : undefined} /></label></>}</ActionDialog>;
+  }}>{(error, errorId) => <><label>單位名稱<input name="name" required maxLength={100} aria-invalid={!!error} aria-describedby={error ? errorId : undefined} /></label><label>所屬系所／組別<Select name="department" aria-label="所屬系所／組別" options={departmentOptions} /></label><UnitProfileFields error={error} errorId={errorId} /><label>管理人帳號（選填）<input name="managerStudentId" maxLength={100} autoComplete="off" spellCheck={false} aria-invalid={!!error} aria-describedby={error ? errorId : undefined} /></label></>}</ActionDialog>;
 }
 
 function UnitDetail({ id, mode, onMembershipChanged }: { id: string; mode: "dns" | "manage"; onMembershipChanged: () => Promise<void> }) {
@@ -146,7 +146,7 @@ function ChangeDialog({ unitId, record, onClose, onSaved }: { unitId: string; re
 }
 function AssignManagerDialog({ unitId, onClose, onSaved }: { unitId: string; onClose: () => void; onSaved: () => Promise<void> }) {
   const helpId = useId();
-  return <ActionDialog title="指定單位管理人" description="可指定尚未註冊的使用者，首次登入後自動取得本單位管理權限。" onClose={onClose} label="指定管理人" submit={async (form) => { await apiRequest(`/api/units/${encodeURIComponent(unitId)}`, jsonRequest("PATCH", { action: "assign-manager", studentId: form.get("studentId") })); await onSaved(); }}>{(error, errorId) => <><label>管理人學號<input name="studentId" required maxLength={100} autoComplete="off" spellCheck={false} aria-invalid={!!error} aria-describedby={`${helpId}${error ? ` ${errorId}` : ""}`} /></label><p id={helpId} className="field-help">尚未註冊也可先指定。</p></>}</ActionDialog>;
+  return <ActionDialog title="指定單位管理人" description="可指定尚未註冊的使用者，首次登入後自動取得本單位管理權限。" onClose={onClose} label="指定管理人" submit={async (form) => { await apiRequest(`/api/units/${encodeURIComponent(unitId)}`, jsonRequest("PATCH", { action: "assign-manager", studentId: form.get("studentId") })); await onSaved(); }}>{(error, errorId) => <><label>管理人帳號<input name="studentId" required maxLength={100} autoComplete="off" spellCheck={false} aria-invalid={!!error} aria-describedby={`${helpId}${error ? ` ${errorId}` : ""}`} /></label><p id={helpId} className="field-help">尚未註冊也可先指定。</p></>}</ActionDialog>;
 }
 function ManageDialog({ unitId, target, onClose, onSaved }: { unitId: string; target: Member; onClose: () => void; onSaved: () => Promise<void> }) {
   const [choice, setChoice] = useState<string>(target.role);
@@ -170,7 +170,7 @@ export function UnitOnboardingFields({ error, errorId }: { error: string; errorI
   const [notify, setNotify] = useState(false);
   const helpId = useId();
   return <>
-    <label>學號<input name="studentId" required maxLength={100} autoComplete="off" spellCheck={false} aria-invalid={!!error} aria-describedby={error ? errorId : undefined} /></label>
+    <label>帳號<input name="studentId" required maxLength={100} autoComplete="off" spellCheck={false} aria-invalid={!!error} aria-describedby={error ? errorId : undefined} /></label>
     <label className="type-option"><input name="notify" type="checkbox" checked={notify} onChange={(event) => setNotify(event.target.checked)} aria-describedby={helpId} />寄送單位開通通知信</label>
     <p id={helpId} className="field-help">可通知尚未登入的使用者；請確認收件地址。需先啟用郵件服務及單位開通通知模板。</p>
     <label>通知收件電子郵件<input name="notificationEmail" type="email" required={notify} disabled={!notify} maxLength={254} autoComplete="off" aria-invalid={!!error} aria-describedby={error ? errorId : helpId} /></label>
