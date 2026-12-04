@@ -45,15 +45,15 @@ export async function listUnits(actor: Actor) {
   return units.map((unit) => ({ id: unit.id, name: unit.name, department: unit.department, extension: unit.extension, status: unit.status, canApply: unit.status === "APPROVED" && canSubmitUnitRequest(unit.members[0]?.role), role: isGlobalAdmin(actor) ? "ADMIN" : unit.members[0].role, memberCount: unit._count.members }));
 }
 function requireUnitCreator(actor: Actor) {
-  if (!isGlobalAdmin(actor)) throw new ApiError("只有系統管理員可以建立單位或透過學號指定管理人。", 403);
+  if (!isGlobalAdmin(actor)) throw new ApiError("只有系統管理員可以建立單位或透過帳號指定管理人。", 403);
 }
 async function resolveUnitManager(tx: Prisma.TransactionClient, studentId: string) {
   const users = await tx.user.findMany({ where: { studentId: studentId.trim(), removedAt: null }, select: { id: true }, take: 2 });
   if (!users.length) {
-    if (await tx.user.findFirst({ where: { studentId: studentId.trim(), removedAt: { not: null } }, select: { id: true } })) throw new ApiError("此學號的帳號已移除，請先確認帳號資料。", 404);
+    if (await tx.user.findFirst({ where: { studentId: studentId.trim(), removedAt: { not: null } }, select: { id: true } })) throw new ApiError("此帳號已移除，請先確認帳號資料。", 404);
     return null;
   }
-  if (users.length !== 1) throw new ApiError("此學號對應多個帳號，請先確認帳號資料後再指派。", 409);
+  if (users.length !== 1) throw new ApiError("此帳號識別碼對應多位使用者，請先確認帳號資料後再指派。", 409);
   return users[0].id;
 }
 // Recheck stored privileges while retaining the verified Logto owner's resolved role.
@@ -67,7 +67,7 @@ export async function isCurrentUnitAdmin(tx: Prisma.TransactionClient, actor: Ac
 async function lockManagerAndActor(tx: Prisma.TransactionClient, actor: Actor, userId: string | null, studentId: string) {
   for (const id of [...new Set([actor.id, ...(userId ? [userId] : [])])].sort()) await lockActiveUser(tx, id);
   if (!await isCurrentUnitAdmin(tx, actor)) throw new ApiError("只有系統管理員可以建立單位或指定管理人。", 403);
-  if (await resolveUnitManager(tx, studentId) !== userId) throw new ApiError("管理人的學號資料已更新，請重新確認。", 409);
+  if (await resolveUnitManager(tx, studentId) !== userId) throw new ApiError("管理人的帳號資料已更新，請重新確認。", 409);
 }
 export async function createUnit(actor: Actor, name: string, managerStudentId?: string, note = "", department: string | null = null, profile?: UnitProfile) {
   requireUnitCreator(actor);
@@ -124,7 +124,7 @@ export async function addUnitMember(actor: Actor, id: string, userId: string, ro
     if (user.studentId) {
       const pending = await tx.unitAllowlist.findUnique({ where: { unitId_studentId: { unitId: id, studentId: user.studentId } } });
       if (pending && pending.userId !== userId) {
-        if (pending.userId || await tx.user.count({ where: { studentId: user.studentId, removedAt: null } }) !== 1) throw new ApiError("此學號的單位資格對應不明，請先確認帳號資料。", 409);
+        if (pending.userId || await tx.user.count({ where: { studentId: user.studentId, removedAt: null } }) !== 1) throw new ApiError("此帳號的單位資格對應不明，請先確認帳號資料。", 409);
         await tx.unitAllowlist.update({ where: { unitId_studentId: { unitId: id, studentId: user.studentId } }, data: { userId, role } });
       }
     }

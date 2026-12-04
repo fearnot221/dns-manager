@@ -45,7 +45,7 @@ export function DnsRequestsWorkbench({ admin, actorId, personal = false }: { adm
     key === "ALL" ? requests.length : requests.filter((item) => item.status === key).length,
   ])), [requests]);
 
-  if (!admin && !personal && !workspace.active) return <EmptyState title="尚未加入單位" description="請提供學號給單位管理員或系統管理員，由管理員將你加入單位，加入後即可查看申請紀錄。" />;
+  if (!admin && !personal && !workspace.active) return <EmptyState title="尚未加入單位" description="請提供帳號給單位管理員或系統管理員，由管理員將你加入單位，加入後即可查看申請紀錄。" />;
 
   return <>
     {!personal && <div className="request-scope-bar"><label>資料範圍<Select aria-label="申請資料範圍" value={scope} onChange={(value) => setScope(value as RequestScope)} options={[{ value: "ALL", label: admin ? "所有可查看的申請" : `${workspace.active?.name ?? "單位"}的申請` }, { value: "MINE", label: "我送出的申請" }, ...(admin ? [{ value: "SHARED", label: "單位申請" }, { value: "REVIEWABLE", label: "可審核的申請" }] : [])]} /></label></div>}

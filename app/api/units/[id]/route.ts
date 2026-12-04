@@ -46,7 +46,7 @@ export const PATCH = auditMutation(async (request: Request, { params }: Context)
     if (input.action === "allowlist" && input.remove && input.notificationEmail) throw new ApiError("移除使用者時不可寄送開通通知。", 400);
     if (input.action === "allowlist") return Response.json(await manageAllowlist(actor, id, input.studentId, input.remove ?? false, input.notificationEmail), { headers: { "Cache-Control": "no-store" } });
     if (input.action === "assign-manager") {
-      if (!isGlobalAdmin(actor)) throw new ApiError("只有系統管理員可以透過學號指定管理人。", 403);
+      if (!isGlobalAdmin(actor)) throw new ApiError("只有系統管理員可以透過帳號指定管理人。", 403);
       return Response.json(await assignUnitManager(actor, id, input.studentId), { headers: { "Cache-Control": "no-store" } });
     }
     return Response.json(await manageUnit(actor, id, input), { headers: { "Cache-Control": "no-store" } });

@@ -10,14 +10,14 @@ import { isCurrentUnitAdmin, lockActiveUser, lockUnit, requireUnitDatabase, unit
 export async function manageAllowlist(actor: Actor, unitId: string, rawStudentId: string, remove = false, notificationEmail?: string) {
   requireUnitDatabase();
   const studentId = rawStudentId.trim();
-  if (!studentId || studentId.length > 100) throw new ApiError("請輸入有效學號。", 400);
+  if (!studentId || studentId.length > 100) throw new ApiError("請輸入有效帳號。", 400);
   if (notificationEmail !== undefined) notificationEmail = z.email().max(254).parse(notificationEmail.trim());
   if (remove && notificationEmail) throw new ApiError("移除使用者時不可寄送開通通知。", 400);
   // Authorize before looking up a student; repeat under the unit lock.
   await unitAccess(actor, unitId, "manage");
   return db.$transaction(async (tx) => {
     const candidates = remove ? [] : await tx.user.findMany({ where: { studentId, removedAt: null }, select: { id: true }, take: 2 });
-    if (candidates.length > 1) throw new ApiError("此學號對應多個帳號，請先確認帳號資料。", 409);
+    if (candidates.length > 1) throw new ApiError("此帳號識別碼對應多位使用者，請先確認帳號資料。", 409);
     for (const id of [...new Set([actor.id, ...candidates.map((u) => u.id)])].sort()) await lockActiveUser(tx, id);
     const systemAdmin = isGlobalAdmin(actor);
     if (systemAdmin && !await isCurrentUnitAdmin(tx, actor)) throw new ApiError("系統管理員權限已變更，請重新登入。", 403);
@@ -36,9 +36,9 @@ export async function manageAllowlist(actor: Actor, unitId: string, rawStudentId
       await tx.unitAllowlist.deleteMany({ where: { unitId, studentId } });
     } else {
       const current = await tx.user.findMany({ where: { studentId, removedAt: null }, select: { id: true }, take: 2 });
-      if (current.length !== candidates.length || current[0]?.id !== candidates[0]?.id) throw new ApiError("學號資料已更新，請重新確認。", 409);
+      if (current.length !== candidates.length || current[0]?.id !== candidates[0]?.id) throw new ApiError("帳號資料已更新，請重新確認。", 409);
       const userId = candidates[0]?.id ?? null;
-      if (before?.userId && before.userId !== userId) throw new ApiError("此學號已對應其他帳號，請先移除原使用者再重新新增。", 409);
+      if (before?.userId && before.userId !== userId) throw new ApiError("此帳號識別碼已對應其他使用者，請先移除原使用者再重新新增。", 409);
       const entry = await tx.unitAllowlist.upsert({ where, create: { unitId, studentId, userId }, update: { userId } });
       if (userId) await tx.unitMember.upsert({ where: { unitId_userId: { unitId, userId } }, create: { unitId, userId, role: "EDITOR" }, update: {} });
       if (notificationEmail) {

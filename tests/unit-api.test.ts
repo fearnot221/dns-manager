@@ -67,16 +67,16 @@ describe("unit API boundaries", () => {
     }
     expect(createUnit).not.toHaveBeenCalled(); expect(assignUnitManager).not.toHaveBeenCalled();
   });
-  it("validates the target student and routes admin assignment without accepting global role fields", async () => {
+  it.each(["115000001", "staff.account"])("validates the target identifier %s and routes admin assignment without accepting global role fields", async (identifier) => {
     vi.mocked(requireActor).mockResolvedValue({ id: "admin", email: "admin@example.com", globalRole: "ADMIN", zoneRoles: {} });
     vi.mocked(assignUnitManager).mockResolvedValue({ saved: true });
     for (const managerStudentId of [null, 123, "x".repeat(101)]) expect((await POST(req({ action: "create", location: "E1-213", extension: "1234", name: "Lab", department: "電機系／系辦", managerStudentId }))).status).toBe(400);
     for (const body of [{ action: "assign-manager", studentId: " " }, { action: "assign-manager", studentId: "115000001", globalRole: "ADMIN" }]) expect((await PATCH(req(body), ctx)).status).toBe(400);
     expect((await PATCH(req({ action: "assign-manager", studentId: "115000001" }, "https://evil.invalid"), ctx)).status).toBe(403);
     expect(assignUnitManager).not.toHaveBeenCalled();
-    const response = await PATCH(req({ action: "assign-manager", studentId: " 115000001 " }), ctx);
+    const response = await PATCH(req({ action: "assign-manager", studentId: ` ${identifier} ` }), ctx);
     expect(response.status).toBe(200);
-    expect(assignUnitManager).toHaveBeenCalledWith(expect.objectContaining({ id: "admin" }), "unit-1", "115000001");
+    expect(assignUnitManager).toHaveBeenCalledWith(expect.objectContaining({ id: "admin" }), "unit-1", identifier);
     expect(manageUnit).not.toHaveBeenCalled();
   });
   it("omits RRset snapshots and server connection details from shared request responses", async () => {

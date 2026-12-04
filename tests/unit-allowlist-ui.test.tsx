@@ -18,7 +18,7 @@ it.each(["EDITOR", "ADMIN"])("shows allowlist management only to unit admins: %s
 
 it("keeps member management out of the unit DNS view even for a unit admin", () => {
   const html = renderToStaticMarkup(createElement(UnitsWorkbench, { systemAdmin: false, mode: "dns" }));
-  expect(html).not.toContain("學號白名單");
+  expect(html).not.toContain("白名單");
   expect(html).not.toContain("管理權限");
   expect(html).toContain("搜尋 DNS");
   expect(html).not.toContain("選擇管理單位");
@@ -82,6 +82,8 @@ it("keeps unit notes optional and prefills existing notes in the unified editor"
 
 it("makes onboarding mail an explicit choice with a labeled recipient", () => {
   const html = renderToStaticMarkup(createElement(UnitOnboardingFields, { error: "", errorId: "onboarding-error" }));
+  expect(html).toMatch(/<label>帳號<input[^>]*name="studentId"/);
+  expect(html).not.toContain("學號");
   expect(html).toContain("寄送單位開通通知信");
   expect(html).toMatch(/name="notify"[^>]*type="checkbox"|type="checkbox"[^>]*name="notify"/);
   expect(html).not.toContain("checked=");
