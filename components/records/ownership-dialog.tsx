@@ -42,6 +42,15 @@ export function OwnershipDialog({ drafts, record, inspection = false, canDeleteI
     } catch (error) { setError(error instanceof Error ? error.message : "儲存失敗，請重試。"); }
     finally { sending.current = false; setPending(false); }
   }
+  if (owner.inspectionLocked) return <Dialog title="清查與歸屬資料" description="此解析值有待審核申請，審核結束前僅供查看。" onClose={onClose}>
+    <div className="modal-body">
+      <div className="review-record"><strong>{record.recordName}</strong><span>{record.recordType} · {record.zoneName}</span><code>{record.content}</code></div>
+      <p>所屬單位：{owner.unitName || owner.applicantUnit || "尚未指派"}</p>
+      <p>聯絡人：{[owner.applicantName, owner.applicantEmail, owner.applicantExtension].filter(Boolean).join(" · ") || "—"}</p>
+      <p>用途：{owner.purpose || "—"}</p>
+      <InspectionHistory record={record} />
+    </div>
+  </Dialog>;
   return <Dialog title={inspection ? "DNS 清查" : "DNS 歸屬資料"} pending={pending} onClose={onClose}>
     <form ref={attachForm} onChange={captureDraft} onSubmit={submit} aria-describedby={error ? errorId : undefined}><fieldset disabled={pending} className="dialog-fields"><div className="modal-body">
       <div className="review-record"><strong>{record.recordName}</strong><span>{record.recordType} · {record.zoneName}</span><code>{record.content}</code></div>

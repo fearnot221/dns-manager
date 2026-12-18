@@ -5,7 +5,7 @@ import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db/client";
 import type { Actor, RecordType, RRSet } from "@/lib/dns/types";
 import { powerdns } from "@/lib/powerdns/client";
-import { connectionScope, recordId } from "@/lib/inventory/service";
+import { assertInspectionOpen, pendingInspectionIds, connectionScope, recordId } from "@/lib/inventory/service";
 import { isGlobalAdmin } from "@/lib/auth/owner";
 import { ApiError } from "@/lib/api/respond";
 import { lockActiveUser, lockUnit, requireUnitDatabase, unitAccess, unitAudit, requireActiveUnit } from "./service";
@@ -37,10 +37,11 @@ export async function unitDetail(actor: Actor, unitId: string, mode: "dns" | "ma
     try { zones.set(name, (await powerdns.getZone(name)).rrsets); }
     catch { unavailable.push(name); }
   }
+  const locked = await pendingInspectionIds(db, scope, [...zones.keys()]);
   const records = scoped.flatMap((record) => {
     const rrset = zones.get(record.zoneName)?.find((r) => r.name === record.recordName && r.type === record.recordType);
     const live = rrset?.records.find((r) => r.content === record.content);
-    return live && rrset ? [{ id: record.id, zoneName: record.zoneName, recordName: record.recordName, recordType: record.recordType, content: record.content, ttl: rrset.ttl, disabled: live.disabled, purpose: record.purpose, recordStatus: record.recordStatus, expectedUpdatedAt: record.updatedAt.toISOString(), applicantName: record.applicantName, applicantEmail: record.applicantEmail, applicantExtension: record.applicantExtension, applicantUnit: unit.name, expectedHash: rrsetHash(rrset), inspections: record.inspections }] : [];
+    return live && rrset ? [{ id: record.id, inspectionLocked: locked.has(record.id), zoneName: record.zoneName, recordName: record.recordName, recordType: record.recordType, content: record.content, ttl: rrset.ttl, disabled: live.disabled, purpose: record.purpose, recordStatus: record.recordStatus, expectedUpdatedAt: record.updatedAt.toISOString(), applicantName: record.applicantName, applicantEmail: record.applicantEmail, applicantExtension: record.applicantExtension, applicantUnit: unit.name, expectedHash: rrsetHash(rrset), inspections: record.inspections }] : [];
   });
   // Only return this unit's record contact details, never account emails or other units' RRset values.
   return { ...summary, records, recordsError: unavailable.length ? `有 ${unavailable.length} 個網域暫時無法取得 DNS，清單可能不完整；成員管理不受影響。` : "" };
@@ -52,6 +53,7 @@ export async function requestUnitChange(actor: Actor, unitId: string, input: { r
     await lockActiveUser(tx, actor.id);
     await lockUnit(tx, unitId);
     await unitAccess(actor, unitId, "edit", tx);
+    await tx.$queryRaw`SELECT "id" FROM "DnsRecordMetadata" WHERE "id" = ${input.recordId} FOR UPDATE`;
     const source = await tx.dnsRecordMetadata.findUnique({ where: { id: input.recordId } });
     if (!source || source.unitId !== unitId) throw new ApiError("找不到此單位的 DNS 紀錄。", 404);
     await assertApplicationPolicy(actor, [source.recordType], unitId, tx);
@@ -93,7 +95,9 @@ export async function inspectUnitRecord(actor: Actor, unitId: string, input: { r
     await tx.$queryRaw`SELECT "id" FROM "DnsRecordMetadata" WHERE "id" = ${input.recordId} FOR UPDATE`;
     const source = await tx.dnsRecordMetadata.findUnique({ where: { id: input.recordId } });
     if (!source || source.unitId !== unitId) throw new ApiError("找不到此單位的 DNS 紀錄。", 404);
-    if (source.id !== recordId(await connectionScope(), source)) throw new ApiError("DNS 連線已變更，請重新載入。", 409);
+    const scope = await connectionScope();
+    if (source.id !== recordId(scope, source)) throw new ApiError("DNS 連線已變更，請重新載入。", 409);
+    await assertInspectionOpen(tx, scope, source);
     const zone = await powerdns.getZone(source.zoneName);
     const current = zone.rrsets.find((r) => r.name === source.recordName && r.type === source.recordType);
     if (!current?.records.some((r) => r.content === source.content) || rrsetHash(current) !== input.expectedHash) throw new ApiError("DNS 紀錄已變更，請重新載入後再清查。", 409);
