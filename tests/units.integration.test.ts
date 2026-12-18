@@ -159,6 +159,17 @@ describe.skipIf(!url)("units with real PostgreSQL and isolated fake PowerDNS", (
     const item = await db.dnsRecordRequest.findFirstOrThrow({ where: { applicationId: result.applicationId } });
     return { source, input, item };
   }
+  it("locks an untracked value during a claim and unlocks it on cancellation", async () => {
+    const { source, input } = await claimInput();
+    await db.dnsRecordMetadata.delete({ where: { id: source.id } });
+    const result = await saveApplication(editor, input, httpRequest());
+    const [record] = await describeRecords(admin, zone.name, zone.rrsets);
+    expect(record.ownership.inspectionLocked).toBe(true);
+    const form = { ...record, ...record.ownership, expectedUpdatedAt: null, mode: "metadata" as const, note: "" };
+    await expect(saveInventory(admin, form)).rejects.toThrow("待審核");
+    await db.dnsRecordRequest.updateMany({ where: { applicationId: result.applicationId }, data: { status: "CANCELLED" } });
+    await saveInventory(admin, form);
+  });
   it("approves ownership atomically with inspection history, preserving all live DNS values", async () => {
     const { source, item } = await submitClaim();
     const before = structuredClone(zone);
@@ -1093,6 +1104,36 @@ describe.skipIf(!url)("units with real PostgreSQL and isolated fake PowerDNS", (
     expect(await db.dnsRecordMetadata.findUniqueOrThrow({ where: { id: source.id } })).toMatchObject({ unitId: null });
     expect((await unitDetail(viewer, unitId)).records).toHaveLength(0);
   });
+  it("deletes with newer inspection and contact data, preserving live TTL and comments", async () => {
+    const source = await sourceRecord();
+    const pending = await requestUnitChange(editor, unitId, { operation: "DELETE", recordId: source.id, expectedHash: source.expectedHash, purpose: "退役" });
+    await db.dnsRecordMetadata.update({ where: { id: source.id }, data: { applicantName: "新聯絡人", recordStatus: "RESERVED", updatedAt: new Date(Date.now() + 1000) } });
+    zone.rrsets[0].ttl = 600;
+    zone.rrsets[0].comments = [{ content: "new" }];
+    zone.rrsets[0].records.reverse();
+    await reviewUnitRequest(admin, pending.id, "APPROVE", undefined, "test-delete-password");
+    expect(zone.rrsets[0]).toMatchObject({ ttl: 600, comments: [{ content: "new" }], records: [{ content: "192.0.2.99" }] });
+    expect(await db.dnsRecordMetadata.findUniqueOrThrow({ where: { id: source.id } })).toMatchObject({ unitId: null, applicantName: "新聯絡人", recordStatus: "RESERVED" });
+  });
+
+  it.each(["UPDATE", "DELETE"] as const)("locks only the pending %s value against inspection writes until rejection", async operation => {
+    const source = await sourceRecord();
+    const input = { recordId: source.id, expectedHash: source.expectedHash, note: "確認" };
+    const inspection = await inspectUnitRecord(viewer, unitId, input);
+    const pending = await requestUnitChange(editor, unitId, { ...changeInput(source), operation });
+    const metadata = await db.dnsRecordMetadata.findUniqueOrThrow({ where: { id: source.id } });
+    const expectedUpdatedAt = metadata.updatedAt.toISOString();
+    expect((await unitDetail(viewer, unitId)).records[0].inspectionLocked).toBe(true);
+    expect((await describeRecords(admin, zone.name, zone.rrsets)).map(r => r.ownership.inspectionLocked)).toEqual([true, false]);
+    await expect(inspectUnitRecord(viewer, unitId, input)).rejects.toThrow("待審核");
+    await expect(saveInventory(admin, { ...metadata, expectedUpdatedAt, mode: "inspect-and-metadata", note: "管理清查" })).rejects.toThrow("待審核");
+    const owner = { ...admin, globalRole: "SUPER_ADMIN" as const, portalIdentifier: "115502532" };
+    await expect(deleteInspection(owner, inspection.id, { recordId: source.id, expectedUpdatedAt })).rejects.toThrow("待審核");
+    await reviewUnitRequest(admin, pending.id, "REJECT");
+    await inspectUnitRecord(viewer, unitId, input);
+    expect(await db.dnsInspection.count({ where: { recordId: source.id } })).toBe(2);
+  });
+
   it.each(["stale", "removal", "reassignment", "disabled", "cancelled"])("blocks deletion after %s and makes no DNS write", async (scenario) => {
     const source = await sourceRecord();
     const pending = await requestUnitChange(editor, unitId, { operation: "DELETE", recordId: source.id, expectedHash: source.expectedHash, purpose: "退役" });

@@ -14,7 +14,7 @@ import { connectionScope, recordId } from "@/lib/inventory/service";
 import { addRecord } from "@/lib/dns/rrset";
 import { lockUnit, unitAudit, requireActiveUnit, lockActiveUser, isCurrentUnitAdmin } from "./service";
 import { canSubmitUnitRequest } from "./policy";
-import { deleteUnitValue, replaceUnitValue, unitChangeState, unitRRSetHash } from "./change";
+import { sameDnsValues, deleteUnitValue, replaceUnitValue, unitChangeState, unitRRSetHash } from "./change";
 import { beginPublication, publicationPendingMessage, publicationState } from "@/lib/requests/publication";
 
 /** Unit roles NEVER authorize publication; only global system administrators review. */
@@ -81,12 +81,14 @@ export async function reviewUnitRequest(actor: Actor, id: string, decision: "APP
         await tx.$queryRaw`SELECT "id" FROM "DnsRecordMetadata" WHERE "id" = ${item.sourceRecordId} FOR UPDATE`;
         const source = await tx.dnsRecordMetadata.findUnique({ where: { id: item.sourceRecordId } });
         if (!source || source.unitId !== initial.unitId || source.content !== item.originalContent || !item.expectedRRSet) throw new ApiError("原紀錄歸屬已變更，請退回並重新申請。", 409);
-        if (item.sourceMetadataUpdatedAt && source.updatedAt.getTime() !== item.sourceMetadataUpdatedAt.getTime()) throw new ApiError("清查或歸屬資料已更新，請退回並重新申請。", 409);
+        if (item.operation !== "DELETE" && item.sourceMetadataUpdatedAt && source.updatedAt.getTime() !== item.sourceMetadataUpdatedAt.getTime()) throw new ApiError("清查或歸屬資料已更新，請退回並重新申請。", 409);
         if (item.operation !== "DELETE" && target?.unitId && targetId !== source.id) throw new ApiError("目標內容已有紀錄資料，請由系統管理員確認歸屬後處理。", 409);
         const before = item.expectedRRSet as unknown as RRSet;
         if (source.id !== recordId(scope, source) || source.zoneName !== item.zoneName || source.recordName !== item.recordName || source.recordType !== item.recordType) throw new ApiError("原紀錄識別不符，請重新申請。", 409);
-        next = item.operation === "DELETE" ? deleteUnitValue(before, source.content) : replaceUnitValue(before, source.content, item.content, item.ttl);
-        const state = recoveryState ?? unitChangeState(current, before, next);
+        // Delete from the live set so unrelated TTL/comment edits survive publication.
+        const baseline = item.operation === "DELETE" && current && sameDnsValues(current, before) ? current : before;
+        next = item.operation === "DELETE" ? deleteUnitValue(baseline, source.content) : replaceUnitValue(before, source.content, item.content, item.ttl);
+        const state = recoveryState ?? unitChangeState(current, baseline, next);
         if (state === "CONFLICT") throw new ApiError("DNS 已被其他操作更新，不能覆蓋；請退回並重新申請。", 409);
         await assertDeletionPassword(actor, deletionPassword);
         if (state === "APPLIED") auditBefore = before;

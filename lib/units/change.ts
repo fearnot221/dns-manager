@@ -20,6 +20,12 @@ export function unitChangeState(current: RRSet | undefined, before: RRSet, after
   return "CONFLICT";
 }
 
+// Ignore ordering, TTL and comments only when deleting. Preserve disabled flags.
+export function sameDnsValues(a: RRSet, b: RRSet) {
+  const values = (set: RRSet) => set.records.map(r => JSON.stringify([r.content, r.disabled])).sort();
+  return a.name === b.name && a.type === b.type && JSON.stringify(values(a)) === JSON.stringify(values(b));
+}
+
 export function deleteUnitValue(before: RRSet, content: string): RRSet | undefined {
   if (!before.records.some((record) => record.content === content)) throw new Error("原始解析值已不存在。");
   const records = before.records.filter((record) => record.content !== content);

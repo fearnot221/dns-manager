@@ -21,6 +21,26 @@ export function recordId(scope: string, record: Identity) { return createHash("s
 const identityKey = (record: Identity) => JSON.stringify([record.zoneName, record.recordName, record.recordType, record.content]);
 const emptyOwnership = (id: string): Ownership => ({ id, applicantName: "", applicantEmail: "", applicantUnit: "", applicantExtension: "", purpose: "", updatedBy: "", updatedAt: null, inspections: [] });
 
+// Changes reference the original value, while claims have no source metadata yet.
+export async function pendingInspectionIds(tx: Prisma.TransactionClient, scope: string, zones: string[]) {
+  if (!zones.length) return new Set<string>();
+  const requests = await tx.dnsRecordRequest.findMany({
+    where: { status: "PENDING", connectionScope: scope, zoneName: { in: zones },
+      OR: [{ sourceRecordId: { not: null } }, { operation: "CLAIM" }] },
+    select: { sourceRecordId: true, zoneName: true, recordName: true, recordType: true, content: true },
+  });
+  return new Set(requests.map(request => request.sourceRecordId ?? recordId(scope, request)));
+}
+
+export async function assertInspectionOpen(tx: Prisma.TransactionClient, scope: string, record: Identity & { id: string }) {
+  const pending = await tx.dnsRecordRequest.findFirst({
+    where: { status: "PENDING", connectionScope: scope, zoneName: record.zoneName,
+      OR: [{ sourceRecordId: record.id }, { operation: "CLAIM", recordName: record.recordName, recordType: record.recordType, content: record.content }] },
+    select: { id: true },
+  });
+  if (pending) throw new ApiError("此解析值有待審核申請，審核結束前無法修改清查資料。", 409);
+}
+
 export async function describeRecords(actor: Actor, zoneName: string, rrsets: RRSet[]): Promise<InventoryRecord[]> {
   const scope = await connectionScope();
   const records = rrsets.filter((rrset)=>canManageRecord(actor,zoneName,rrset.name,rrset.type)).flatMap((rrset) => rrset.records.map((record) => ({ zoneName, recordName: rrset.name, recordType: rrset.type, content: record.content, ttl: rrset.ttl, disabled: record.disabled })));
@@ -32,6 +52,7 @@ export async function describeRecords(actor: Actor, zoneName: string, rrsets: RR
   const inspectorIds = [...new Set(saved.flatMap((item) => item.inspections.map((review) => review.inspectorId)))];
   const inspectors = !isLocalDemo() && inspectorIds.length ? await db.user.findMany({ where: { id: { in: inspectorIds } }, select: { id: true, name: true, portalEmail: true, studentId: true } }) : [];
   const inspectorById = new Map(inspectors.map((user) => [user.id, user]));
+  const locked = isLocalDemo() ? new Set<string>() : await pendingInspectionIds(db, scope, [zoneName]);
   const savedById = new Map(saved.map((item) => [item.id, item]));
   // Legacy applications have no connection ID; never infer ownership after switching a live server.
   const legacyAllowed = scope === "local-mock";
@@ -40,6 +61,7 @@ export async function describeRecords(actor: Actor, zoneName: string, rrsets: RR
   return records.map((record) => {
     const id = recordId(scope, record); const saved = savedById.get(id); const application = applications.get(identityKey(record));
     const ownership: Ownership = saved ? { id, recordStatus: saved.recordStatus ?? null, unitId: saved.unitId, unitName: "unit" in saved ? saved.unit?.name : saved.unitName, applicantName: saved.applicantName, applicantEmail: saved.applicantEmail, applicantUnit: saved.applicantUnit, applicantExtension: saved.applicantExtension, purpose: saved.purpose, updatedBy: saved.updatedBy, updatedByName: updaterNames.get(saved.updatedBy), updatedAt: new Date(saved.updatedAt!).toISOString(), inspections: saved.inspections.map((review) => ({ ...review, inspectorName: inspectorById.get(review.inspectorId)?.name || review.inspectorName, inspectorEmail: inspectorById.get(review.inspectorId)?.portalEmail || review.inspectorEmail, inspectorStudentId: inspectorById.get(review.inspectorId)?.studentId, inspectedAt: new Date(review.inspectedAt).toISOString() })) } : { ...emptyOwnership(id), applicantName: application?.applicantName || application?.user.name || "", applicantEmail: application?.applicantEmail ?? application?.user.email ?? "", applicantUnit: application?.applicantUnit || "", applicantExtension: application?.applicantExtension || "", purpose: application?.purpose || "" };
+    ownership.inspectionLocked = locked.has(id);
     return { ...record, ownership };
   });
 }
@@ -64,7 +86,8 @@ export async function captureApprovedRequest(actor: Actor, request: Identity & {
 
 export async function saveInventory(actor: Actor, input: Identity & { id: string; expectedUpdatedAt: string | null; mode: "metadata" | "inspect" | "inspect-and-metadata"; applicantName: string; applicantEmail: string; applicantUnit: string; applicantExtension: string; purpose: string; note: string; recordStatus?: string | null }) {
   if (!canManageRecord(actor, input.zoneName, input.recordName, input.recordType)) throw new ApiError("找不到可管理的 DNS 紀錄。", 404);
-  if (input.id !== recordId(await connectionScope(), input)) throw new ApiError("DNS 連線已變更，請重新載入。", 409);
+  const scope = await connectionScope();
+  if (input.id !== recordId(scope, input)) throw new ApiError("DNS 連線已變更，請重新載入。", 409);
   const zone = await powerdns.getZone(input.zoneName);
   const live = (await describeRecords(actor, input.zoneName, zone.rrsets)).find((record) => record.ownership.id === input.id);
   if (!live) throw new ApiError("此解析值已不存在，請重新載入。", 409);
@@ -80,6 +103,7 @@ export async function saveInventory(actor: Actor, input: Identity & { id: string
     return { before: previous ?? live.ownership, after: data.records[input.id] };
   }, true);
   return db.$transaction(async (tx) => {
+    await assertInspectionOpen(tx, scope, input);
     const current = await tx.dnsRecordMetadata.findUnique({ where: { id: input.id } }); checkVersion(current?.updatedAt);
     const saved = await tx.dnsRecordMetadata.upsert({ where: { id: input.id }, create: { id: input.id, zoneName, recordName, recordType, content, ...fields, ...statusFields, updatedBy: actor.email }, update: { ...fields, ...statusFields, updatedBy: actor.email, updatedAt: new Date() } });
     if (input.mode !== "metadata") {

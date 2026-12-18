@@ -5,7 +5,7 @@ import { ApiError } from "@/lib/api/respond";
 import { isOwner } from "@/lib/auth/owner";
 import type { Actor } from "@/lib/dns/types";
 import { lockActiveUser } from "@/lib/units/service";
-import { connectionScope, recordId } from "./service";
+import { assertInspectionOpen, connectionScope, recordId } from "./service";
 
 export async function deleteInspection(actor: Actor, id: string, input: { recordId: string; expectedUpdatedAt: string }) {
   if (!isOwner(actor)) throw new ApiError("無法刪除此清查紀錄。", 403);
@@ -18,7 +18,9 @@ export async function deleteInspection(actor: Actor, id: string, input: { record
       const inspection = await tx.dnsInspection.findUnique({ where: { id } });
       if (!record || !inspection || inspection.recordId !== record.id) throw new ApiError("找不到清查紀錄。", 404);
       if (record.updatedAt.toISOString() !== input.expectedUpdatedAt) throw new ApiError("清查資料已更新，請重新載入後再試。", 409);
-      if (record.id !== recordId(await connectionScope(), record)) throw new ApiError("DNS 連線已變更，請重新載入。", 409);
+      const scope = await connectionScope();
+      if (record.id !== recordId(scope, record)) throw new ApiError("DNS 連線已變更，請重新載入。", 409);
+      await assertInspectionOpen(tx, scope, record);
       await tx.dnsInspection.delete({ where: { id } });
       await tx.dnsRecordMetadata.update({ where: { id: record.id }, data: { updatedBy: actor.email, updatedAt: new Date(Math.max(Date.now(), record.updatedAt.getTime() + 1)) } });
       await tx.auditLog.create({ data: { userId: actor.id, userEmail: actor.email, zone: record.zoneName, recordName: record.recordName, recordType: record.recordType, action: "DELETE_DNS_INSPECTION", success: true, oldValue: { ...inspection, inspectedAt: inspection.inspectedAt.toISOString() }, newValue: { deleted: true, inspectionId: id, recordId: record.id } } });
