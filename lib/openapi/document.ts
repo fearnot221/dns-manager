@@ -50,7 +50,7 @@ const schemas: Record<string, Schema> = {
   Success: object({ success: { const: true } }),
   Saved: object({ saved: { const: true } }),
   Id: object({ id: str }),
-  Inspection: object({ id: str, inspectedAt: dateTime, inspectorName: str, inspectorEmail: str, inspectorStudentId: nullable(str), note: str, recordStatus, eventId: nullable(str), eventName: nullable(str), eventClassified: bool }, ["id", "inspectedAt", "inspectorName", "note"]),
+  Inspection: object({ id: str, inspectedAt: dateTime, inspectorName: str, inspectorEmail: str, inspectorStudentId: nullable(str), note: str, recordStatus: nullable(enumeration(...recordStatuses, "RESERVED", "DISABLED")), eventId: nullable(str), eventName: nullable(str), eventClassified: bool }, ["id", "inspectedAt", "inspectorName", "note"]),
   Ownership: object({ id: str, ...contact, updatedAt: nullable(dateTime), updatedBy: str, updatedByName: nullable(str), unitId: nullable(str), unitName: nullable(str), recordStatus, inspections: array(ref("Inspection")) }, ["id", ...Object.keys(contact), "updatedAt", "updatedBy", "inspections"]),
   InventoryRecord: object({ ...recordIdentity, ttl: integer, disabled: bool, ownership: ref("Ownership") }),
   RRSet: object({ name: str, type: str, ttl: integer, hash: str, records: array(object({ content: str, disabled: bool, ownership: ref("Ownership") }, ["content", "disabled"])), comments: array(object({ content: str, account: str, modified_at: integer }, ["content"])) }, ["name", "type", "ttl", "records"]),

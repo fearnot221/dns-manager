@@ -200,14 +200,14 @@ describe.skipIf(!url)("units with real PostgreSQL and isolated fake PowerDNS", (
   });
   it("preserves earlier inspections and snapshots the current status when a tracked value is claimed", async () => {
     const { source, input } = await claimInput();
-    await db.dnsRecordMetadata.update({ where: { id: source.id }, data: { recordStatus: "RESERVED" } });
+    await db.dnsRecordMetadata.update({ where: { id: source.id }, data: { recordStatus: "IN_USE" } });
     const history = await db.dnsInspection.create({ data: { recordId: source.id, inspectorId: admin.id, inspectorEmail: admin.email, inspectorName: "原清查人", note: "既有清查" } });
     const result = await saveApplication(editor, input, httpRequest());
     const item = await db.dnsRecordRequest.findFirstOrThrow({ where: { applicationId: result.applicationId } });
     await reviewUnitRequest(admin, item.id, "APPROVE");
     const inspections = await db.dnsInspection.findMany({ where: { recordId: source.id } });
     expect(inspections).toHaveLength(2);
-    expect(inspections).toEqual(expect.arrayContaining([expect.objectContaining({ id: history.id, note: "既有清查" }), expect.objectContaining({ eventClassified: true, recordStatus: "RESERVED" })]));
+    expect(inspections).toEqual(expect.arrayContaining([expect.objectContaining({ id: history.id, note: "既有清查" }), expect.objectContaining({ eventClassified: true, recordStatus: "IN_USE" })]));
   });
   it("serializes competing ownership approvals without replacing the winning unit", async () => {
     const { source, input, item } = await submitClaim();
@@ -1129,13 +1129,13 @@ describe.skipIf(!url)("units with real PostgreSQL and isolated fake PowerDNS", (
   it("deletes with newer inspection and contact data, preserving live TTL and comments", async () => {
     const source = await sourceRecord();
     const pending = await requestUnitChange(editor, unitId, { operation: "DELETE", recordId: source.id, expectedHash: source.expectedHash, purpose: "退役" });
-    await db.dnsRecordMetadata.update({ where: { id: source.id }, data: { applicantName: "新聯絡人", recordStatus: "RESERVED", updatedAt: new Date(Date.now() + 1000) } });
+    await db.dnsRecordMetadata.update({ where: { id: source.id }, data: { applicantName: "新聯絡人", recordStatus: "IN_USE", updatedAt: new Date(Date.now() + 1000) } });
     zone.rrsets[0].ttl = 600;
     zone.rrsets[0].comments = [{ content: "new" }];
     zone.rrsets[0].records.reverse();
     await reviewUnitRequest(admin, pending.id, "APPROVE", undefined, "test-delete-password");
     expect(zone.rrsets[0]).toMatchObject({ ttl: 600, comments: [{ content: "new" }], records: [{ content: "192.0.2.99" }] });
-    expect(await db.dnsRecordMetadata.findUniqueOrThrow({ where: { id: source.id } })).toMatchObject({ unitId: null, applicantName: "新聯絡人", recordStatus: "RESERVED" });
+    expect(await db.dnsRecordMetadata.findUniqueOrThrow({ where: { id: source.id } })).toMatchObject({ unitId: null, applicantName: "新聯絡人", recordStatus: "IN_USE" });
   });
 
   it.each(["UPDATE", "DELETE"] as const)("locks only the pending %s value against inspection writes until rejection", async operation => {
@@ -1355,13 +1355,13 @@ describe.skipIf(!url)("units with real PostgreSQL and isolated fake PowerDNS", (
     const first = await inspectUnitRecord(viewer, unitId, input);
     expect((await unitDetail(viewer, unitId)).records[0]).toMatchObject({ recordStatus: "DEPRECATED", inspections: [expect.objectContaining({ recordStatus: "DEPRECATED" })] });
     const metadata = await db.dnsRecordMetadata.findUniqueOrThrow({ where: { id: source.id } });
-    await saveInventory(admin, { ...metadata, expectedUpdatedAt: metadata.updatedAt.toISOString(), mode: "inspect-and-metadata", recordStatus: "RESERVED", note: "管理端確認保留" });
+    await saveInventory(admin, { ...metadata, expectedUpdatedAt: metadata.updatedAt.toISOString(), mode: "inspect-and-metadata", recordStatus: "IN_USE", note: "管理端確認使用中" });
     const current = await db.dnsRecordMetadata.findUniqueOrThrow({ where: { id: source.id }, include: { inspections: true } });
-    expect(current.recordStatus).toBe("RESERVED");
-    expect(current.inspections).toEqual(expect.arrayContaining([expect.objectContaining({ id: first.id, recordStatus: "DEPRECATED" }), expect.objectContaining({ recordStatus: "RESERVED" })]));
-    expect((await describeRecords(admin, zone.name, zone.rrsets)).find((record) => record.ownership.id === source.id)?.ownership.recordStatus).toBe("RESERVED");
+    expect(current.recordStatus).toBe("IN_USE");
+    expect(current.inspections).toEqual(expect.arrayContaining([expect.objectContaining({ id: first.id, recordStatus: "DEPRECATED" }), expect.objectContaining({ recordStatus: "IN_USE" })]));
+    expect((await describeRecords(admin, zone.name, zone.rrsets)).find((record) => record.ownership.id === source.id)?.ownership.recordStatus).toBe("IN_USE");
     await inspectUnitRecord(viewer, unitId, { recordId: source.id, expectedHash: source.expectedHash, note: "保留原狀態" });
-    expect((await db.dnsRecordMetadata.findUniqueOrThrow({ where: { id: source.id } })).recordStatus).toBe("RESERVED");
+    expect((await db.dnsRecordMetadata.findUniqueOrThrow({ where: { id: source.id } })).recordStatus).toBe("IN_USE");
     expect(await db.auditLog.findFirst({ where: { action: "INSPECT_UNIT_DNS", userId: viewer.id } })).toMatchObject({ newValue: expect.objectContaining({ recordStatus: expect.any(String) }) });
     await inspectUnitRecord(viewer, unitId, { ...input, recordStatus: null });
     expect((await db.dnsRecordMetadata.findUniqueOrThrow({ where: { id: source.id } })).recordStatus).toBeNull();

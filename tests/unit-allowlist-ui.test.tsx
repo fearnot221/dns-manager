@@ -20,6 +20,8 @@ it("keeps member management out of the unit DNS view even for a unit admin", () 
   const html = renderToStaticMarkup(createElement(UnitsWorkbench, { systemAdmin: false, mode: "dns" }));
   expect(html).not.toContain("白名單");
   expect(html).not.toContain("轉移 DNS");
+  expect(html).toContain('aria-label="篩選 DNS 狀態"');
+  expect(html).not.toContain("全選目前可轉移的 DNS");
   expect(html).not.toContain("管理權限");
   expect(html).toContain("搜尋 DNS");
   expect(html).not.toContain("選擇管理單位");
@@ -29,6 +31,8 @@ it("shows system admins the selected unit users and DNS without application acti
   vi.mocked(useResource).mockImplementation((url) => ({ loading: false, error: "", reload: vi.fn(), data: url === "/api/units" ? { units: [{ id: "lab", name: "實驗室", status: "APPROVED", role: "ADMIN", memberCount: 1 }] } : { unit: { id: "lab", name: "實驗室", note: "研究單位備註", location: "E1-213", extension: "01234", advisor: "王老師", status: "APPROVED" }, role: "ADMIN", canApply: true, systemAdmin: true, members: [{ userId: "u", label: "單位成員", studentId: "123", role: "EDITOR", disabled: false }], records: [{ id: "dns", zoneName: "example.com.", recordName: "lab.example.com.", recordType: "A", content: "192.0.2.1", ttl: 300, purpose: "研究" }], recordsError: "", allowlist: [] } }) as never);
   const html = renderToStaticMarkup(createElement(UnitsWorkbench, { systemAdmin: true }));
   expect(html).toContain("轉移 DNS");
+  expect(html).toContain('aria-label="全選目前可轉移的 DNS"');
+  expect(html).toContain('aria-label="篩選 DNS 狀態"');
   expect(html).toContain('aria-label="選取 lab.example.com. A 192.0.2.1"');
   expect(html).toContain("研究單位備註");
   for (const value of ["單位資訊", "E1-213", "01234", "王老師", "編輯單位資訊"]) expect(html).toContain(value);

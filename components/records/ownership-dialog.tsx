@@ -1,6 +1,6 @@
 "use client";
 import { InspectionStatusField } from "./inspection-status-field";
-import { recordStatusLabel } from "@/lib/inventory/record-status";
+import { inspectionHistoryLabel } from "@/lib/inventory/record-status";
 import { ContactPicker } from "@/components/units/contact-picker";
 import { useFormDraft, type FormDrafts } from "@/lib/client/form-draft";
 import { useResource } from "@/lib/client/use-resource";
@@ -71,7 +71,7 @@ export function OwnershipDialog({ drafts, record, inspection = false, canDeleteI
 }
 
 function InspectionHistory({ record, onDelete }: { record: InventoryRecord; onDelete?: (id: string) => Promise<void> }) {
-  return (<section className="inspection-history"><h3>歷次清查 <span>（{record.ownership.inspections.length}）</span></h3>{record.ownership.inspections.length ? <ol>{record.ownership.inspections.map((item) => <li key={item.id}><strong>{new Date(item.inspectedAt).toLocaleString("zh-TW")}</strong><PersonName name={item.inspectorName} email={item.inspectorEmail} studentId={item.inspectorStudentId} /><p>{inspectionEventLabel(item)}</p><p>狀態：{recordStatusLabel(item.recordStatus)}</p><p>{item.note || "未填備註"}</p>{onDelete && <button type="button" className="button danger" aria-label={`刪除 ${new Date(item.inspectedAt).toLocaleString("zh-TW")} 的清查紀錄`} onClick={() => void onDelete(item.id)}>刪除</button>}</li>)}</ol> : <p className="description">尚無清查紀錄。</p>}</section>);
+  return (<section className="inspection-history"><h3>歷次清查 <span>（{record.ownership.inspections.length}）</span></h3>{record.ownership.inspections.length ? <ol>{record.ownership.inspections.map((item) => <li key={item.id}><strong>{new Date(item.inspectedAt).toLocaleString("zh-TW")}</strong><PersonName name={item.inspectorName} email={item.inspectorEmail} studentId={item.inspectorStudentId} /><p>{inspectionEventLabel(item)}</p><p>狀態：{inspectionHistoryLabel(item.recordStatus)}</p><p>{item.note || "未填備註"}</p>{onDelete && <button type="button" className="button danger" aria-label={`刪除 ${new Date(item.inspectedAt).toLocaleString("zh-TW")} 的清查紀錄`} onClick={() => void onDelete(item.id)}>刪除</button>}</li>)}</ol> : <p className="description">尚無清查紀錄。</p>}</section>);
 }
 
 export function UnitAssignmentDialog({ record, onClose, onSaved }: { record: InventoryRecord; onClose: () => void; onSaved: () => Promise<void> }) {

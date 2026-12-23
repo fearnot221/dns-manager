@@ -1,5 +1,5 @@
 "use client";
-import { recordStatusLabel, recordStatuses } from "@/lib/inventory/record-status";
+import { recordStatusLabel } from "@/lib/inventory/record-status";
 import type { FormDrafts } from "@/lib/client/form-draft";
 import { PersonName } from "@/components/ui/person-name";
 import { useId, useMemo, useRef, useState } from "react";
@@ -10,7 +10,7 @@ import { ResourceError } from "@/components/ui/resource-error";
 import { zoneCategory } from "@/lib/dns/zone-category";
 import { OwnershipDialog, UnitAssignmentDialog } from "@/components/records/ownership-dialog";
 import type { InventoryRecord } from "@/lib/inventory/types";
-import { compareInventoryDomains, groupInventory, type InventoryFilter, type RecordStatusFilter } from "@/lib/inventory/view";
+import { compareInventoryDomains, groupInventory, statusFilterOptions, type InventoryFilter, type RecordStatusFilter } from "@/lib/inventory/view";
 import { HistoryDialog } from "@/components/records/history-dialog";
 import { RecordDialog } from "@/components/records/record-dialog";
 import type { DialogState, HashedRRSet } from "@/components/records/model";
@@ -44,11 +44,7 @@ export function InventoryWorkbench({ systemAdmin = false, canDeleteInspections =
   const domainRecords = useMemo(() => records.filter((record) => record.zoneName === activeDomain), [records, activeDomain]);
   const groups = useMemo(() => groupInventory(domainRecords.filter((record) => recordType === "ALL" || record.recordType === recordType), "zoneName", status, query, recordStatus), [domainRecords, query, status, recordType, recordStatus]);
   return <><div className="admin-toolbar inventory-toolbar"><div className="filter-input"><Search size={16} aria-hidden="true" /><input ref={searchInput} type="search" onKeyDown={(event) => { if (event.key === "Escape" && query) { event.preventDefault(); clearSearch(); } }} aria-label={zoneName ? "搜尋 DNS 紀錄" : "搜尋 DNS 清查"} placeholder="搜尋名稱、IP、申請人、單位或用途" value={query} onChange={(e) => setQuery(e.target.value)} />{query && <button type="button" className="search-clear" aria-label="清除清查搜尋" onClick={clearSearch}><X size={15} /></button>}</div>{zoneName && <Select aria-label="篩選紀錄類型" value={recordType} onChange={setRecordType} options={[{ value: "ALL", label: "所有類型" }, ...[...new Set(records.map((record) => record.recordType))].sort().map((type) => ({ value: type, label: type }))]} />}
-    {!zoneName && <label>DNS 狀態<Select aria-label="篩選 DNS 狀態" value={recordStatus} onChange={(value) => setRecordStatus(value as RecordStatusFilter)} options={[
-      { value: "ALL", label: "全部狀態" },
-      ...recordStatuses.map((value) => ({ value, label: recordStatusLabel(value) })),
-      { value: "UNSET", label: recordStatusLabel(null) },
-    ]} /></label>}
+    {!zoneName && <label>DNS 狀態<Select aria-label="篩選 DNS 狀態" value={recordStatus} onChange={(value) => setRecordStatus(value as RecordStatusFilter)} options={statusFilterOptions} /></label>}
     <label>顯示<Select aria-label="清查顯示篩選" value={status} onChange={(value) => setStatus(value as InventoryFilter)} options={[{ value: "all", label: "全部紀錄" }, { value: "unreviewed", label: "尚未清查" }, { value: "unassigned", label: "尚未指派單位" }, { value: "reviewed", label: "已有清查紀錄" }, { value: "missing", label: "歸屬資料未完整" }]} /></label><button className="button" disabled={loading} onClick={() => void refreshRecords()}><RefreshCw size={15} className={loading ? "spin" : ""} />重新整理</button>{zoneName && <button className="button" onClick={() => setHistory({})}>DNS 歷程（含已刪除）</button>}{canManage && <button className="button primary" onClick={() => setMutation({ mode: "add" })}><Plus size={15} aria-hidden="true" />新增紀錄</button>}</div>
     {!zoneName && !!domains.length && <div className="zone-category-tabs inventory-domain-tabs tab-strip" role="tablist" aria-label="清查網域">{domains.map((name, index) => <button type="button" role="tab" key={name} id={`${tabsId}-tab-${index}`} aria-controls={`${tabsId}-panel`} aria-selected={activeDomain === name} tabIndex={activeDomain === name ? 0 : -1} onClick={() => setDomain(name)} onKeyDown={(event) => {
       let next = index;

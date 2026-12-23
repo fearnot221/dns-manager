@@ -6656,9 +6656,7 @@
                 "type": "string",
                 "enum": [
                   "IN_USE",
-                  "DEPRECATED",
-                  "RESERVED",
-                  "DISABLED"
+                  "DEPRECATED"
                 ]
               },
               {
@@ -7224,9 +7222,7 @@
                 "type": "string",
                 "enum": [
                   "IN_USE",
-                  "DEPRECATED",
-                  "RESERVED",
-                  "DISABLED"
+                  "DEPRECATED"
                 ]
               },
               {
@@ -7817,9 +7813,7 @@
                 "type": "string",
                 "enum": [
                   "IN_USE",
-                  "DEPRECATED",
-                  "RESERVED",
-                  "DISABLED"
+                  "DEPRECATED"
                 ]
               },
               {
@@ -8464,9 +8458,7 @@
                 "type": "string",
                 "enum": [
                   "IN_USE",
-                  "DEPRECATED",
-                  "RESERVED",
-                  "DISABLED"
+                  "DEPRECATED"
                 ]
               },
               {
