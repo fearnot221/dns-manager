@@ -43,7 +43,7 @@ function ShellContent({ children, identity, admin, systemAdmin, demo, navigation
   const switcher = useRef<HTMLDetailsElement>(null);
   const zones = pathname.startsWith("/zones");
   const groups = workspaceNavigation(admin, systemAdmin, workspace.active?.role === "ADMIN");
-  const sectionLabel = groups.flatMap((group) => group.items).find((item) => isNavActive(pathname, item))?.label || "DNS 管理";
+  const sectionLabel = groups.flatMap((group) => group.items).find((item) => isNavActive(pathname, item))?.label || "DNS 紀錄";
   const zone = zones && pathname.split("/")[2] ? decodeURIComponent(pathname.split("/")[2]) : null;
 
   // The preference lives in a cookie so the server renders the right layout on the first paint.

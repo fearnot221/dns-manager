@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { isGlobalAdmin, isOwner } from "@/lib/auth/owner";
 import { DnsExportButton } from "@/components/admin/dns-export-button";
 
-export const metadata = { title: "DNS 管理" };
+export const metadata = { title: "DNS 紀錄" };
 
 export default async function ZonesPage({ searchParams }: PageProps<"/zones">) {
   const actor = await requireActor();
@@ -16,7 +16,7 @@ export default async function ZonesPage({ searchParams }: PageProps<"/zones">) {
   const initialDomain = typeof params.domain === "string" ? params.domain : "";
   return (
     <div className="content">
-      <PageHeader title="DNS 管理" actions={isGlobalAdmin(actor) && <DnsExportButton />} />
+      <PageHeader title="DNS 紀錄" actions={isGlobalAdmin(actor) && <DnsExportButton />} />
       <DnsManagementWorkbench key={initialDomain} initialDomain={initialDomain} systemAdmin={isGlobalAdmin(actor)} canDeleteInspections={isOwner(actor)} />
     </div>
   );

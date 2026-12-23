@@ -9,7 +9,7 @@ export const navigationCookie = "dns-manager-navigation";
 export function workspaceNavigation(admin: boolean, systemAdmin: boolean, unitAdmin = false): NavGroup[] {
   const items: NavItem[] = [];
   if (unitAdmin || systemAdmin) items.push({ href: "/units", label: "單位管理", icon: "units" });
-  if (admin) items.push({ href: "/zones", label: "DNS 管理", icon: "zones", nested: true });
+  if (admin) items.push({ href: "/zones", label: "DNS 紀錄", icon: "zones", nested: true });
   const applications: NavItem[] = [
     { href: "/dns", label: "單位 DNS", icon: "dns" },
     { href: "/requests/new", label: "申請 DNS", icon: "apply" },

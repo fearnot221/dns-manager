@@ -38,7 +38,7 @@
 .unit-heading h2 { display: flex; gap: var(--space-2); align-items: center; font-size: var(--text-section); overflow-wrap: anywhere; }
 .unit-heading h2 svg { color: var(--accent); }
 .unit-heading p { margin-top: var(--space-1); color: var(--muted); }
-.unit-search { max-width: 440px; margin-bottom: var(--space-4); }
+.unit-select-all { display: inline-flex; align-items: center; gap: var(--space-2); white-space: nowrap; }
 .unit-row-actions { flex-wrap: nowrap; gap: var(--space-1); }
 .unit-table { min-width: 620px; width: 100%; }
 .unit-table td { max-width: 300px; white-space: normal; overflow-wrap: anywhere; vertical-align: top; }

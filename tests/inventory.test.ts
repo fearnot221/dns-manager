@@ -103,7 +103,7 @@ describe("DNS ownership and inspection", () => {
   });
 });
 
-it.each(["IN_USE", "DEPRECATED", "RESERVED", "DISABLED"] as const)("saves inspection status %s and its history without changing DNS", async (recordStatus) => {
+it.each(["IN_USE", "DEPRECATED", null] as const)("saves inspection status %s and its history without changing DNS", async (recordStatus) => {
   const beforeDns = structuredClone(zone);
   const response = await PUT(new Request("http://localhost/api/inventory", { method: "PUT", headers: { Origin: "http://localhost" }, body: JSON.stringify({ ...input, mode: "inspect-and-metadata", recordStatus }) }));
   expect(response.status).toBe(200);
@@ -120,7 +120,7 @@ it.each(["IN_USE", "DEPRECATED", "RESERVED", "DISABLED"] as const)("saves inspec
 });
 it("rejects unknown inspection status and does not let metadata-only saves change it", async () => {
   const request = (body: unknown) => new Request("http://localhost/api/inventory", { method: "PUT", headers: { Origin: "http://localhost" }, body: JSON.stringify(body) });
-  expect((await PUT(request({ ...input, mode: "inspect", recordStatus: "DELETE_NOW" }))).status).toBe(400);
+  for (const recordStatus of ["DELETE_NOW", "RESERVED", "DISABLED"]) expect((await PUT(request({ ...input, mode: "inspect", recordStatus }))).status).toBe(400);
   expect((await current()).inspections).toHaveLength(0);
   expect((await PUT(request({ ...input, recordStatus: "DEPRECATED" }))).status).toBe(200);
   expect((await current()).recordStatus).toBeNull();

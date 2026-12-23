@@ -14,7 +14,7 @@ mode: collaborative
 - **Message**: 單位的申請在這裡審核後立即生效；歸屬、規則、郵件、單位、帳號與稽核都在同一處管理。
 - **Audience / arc**: 系統管理員；Hook → 後台地圖 → 9 段操作 → 回顧 → 收尾。
 - **Format**: 1920×1080、約 6 分鐘、zh-TW 旁白、輕柔 BGM（carve）。字幕條下方 keep-out。
-- **The spine**: 與單位篇相同的「DNS 申請單」票卡 `lab.example.com · A · 140.115.10.50`。片頭以「待審核」出現 → 第 2 章真實核准時翻成「已核准」並帶上「計算機中心」歸屬標籤 → 第 3 章在 DNS 管理列表中再次對位（callback）。
+- **The spine**: 與單位篇相同的「DNS 申請單」票卡 `lab.example.com · A · 140.115.10.50`。片頭以「待審核」出現 → 第 2 章真實核准時翻成「已核准」並帶上「計算機中心」歸屬標籤 → 第 3 章在 DNS 紀錄列表中再次對位（callback）。
 - **Brand**: 與單位篇共用同一份設計（系統 tokens：`#f4f5f7` / `#1a1d23` / `#2457b8`，Songti TC Bold + PingFang TC + Geist Mono，校徽）。系統管理員篇的章節色條用同一主色，角色膠囊為「系統管理員」。
 - **Bans**: 同單位篇；另外不示範刪除 DNS（示範環境沒有刪除保護密碼，只以旁白說明）。
 - **Held frame**: Frame 12 回顧卡最後一句旁白靜止 1.5 秒。
@@ -59,7 +59,7 @@ mode: collaborative
 
 ## Frame 2 — 後台地圖
 
-- scene: 兩欄地圖：「日常與審核作業」申請審核／DNS 管理與歸屬／單位管理；「系統設定」申請規則／刪除保護・清查活動／郵件服務／帳號管理／操作紀錄，逐項排入
+- scene: 兩欄地圖：「日常與審核作業」申請審核／DNS 紀錄與歸屬／單位管理；「系統設定」申請規則／刪除保護・清查活動／郵件服務／帳號管理／操作紀錄，逐項排入
 - duration: 11.6s
 - transition_in: push-left
 - status: animated
@@ -74,7 +74,7 @@ mode: collaborative
 - transition_in: push-left
 - status: animated
 - blueprint: device-surface-showcase ＋ coordinate-target-zoom
-- voiceover: "使用系統管理員帳號登入，正式環境請透過學校帳號登入。系統管理員的範圍涵蓋全部單位與網域。選單分成四組：日常作業包含單位 DNS、單位管理與 DNS 管理；申請作業可以代單位提出申請。審核作業是申請審核；系統設定包含申請規則、刪除保護、郵件服務、清查活動、帳號管理與操作紀錄。"
+- voiceover: "使用系統管理員帳號登入，正式環境請透過學校帳號登入。系統管理員的範圍涵蓋全部單位與網域。選單分成四組：日常作業包含單位 DNS、單位管理與 DNS 紀錄；申請作業可以代單位提出申請。審核作業是申請審核；系統設定包含申請規則、刪除保護、郵件服務、清查活動、帳號管理與操作紀錄。"
 - src: compositions/s03-login.html
 
 ## Frame 4 — 第 2 章 審核 DNS 申請
@@ -89,14 +89,14 @@ mode: collaborative
 
 Why：全片價值主張的證據 —— 單位申請在這裡變成生效的 DNS。
 
-## Frame 5 — 第 3 章 DNS 管理與歸屬單位
+## Frame 5 — 第 3 章 DNS 紀錄與歸屬單位
 
 - scene: 章節開場 → 錄影：網域分頁、搜尋 lab（票卡對位 callback）、指出已歸屬的 api、以「歸屬」按鈕把 MX 紀錄指派給計算機中心、直接新增 status 紀錄、歷程與 CSV 匯出按鈕
 - duration: 55.8s
 - transition_in: push-left
 - status: animated
 - blueprint: device-surface-showcase ＋ coordinate-target-zoom ＋ card-morph-anchor（票卡 callback）
-- voiceover: "「DNS 管理」依網域列出所有解析值，以及申請人、單位、用途與清查狀態。剛剛核准的 lab 紀錄已經出現，並帶入申請單位與用途。剛核准歸屬的 api 已經屬於計算機中心。尚未歸屬的紀錄，也可以直接按「歸屬」指派給單位。選擇計算機中心並確認。只會指派這一筆，也不會改變 DNS 解析。系統管理員也可以直接新增紀錄：選擇類型、輸入名稱與 IP，儲存後立即生效。每筆紀錄都有「歷程」；「DNS 歷程」還能查看已刪除紀錄的變更經過。右上角可以匯出全部 DNS 的 CSV 檔，作為清查或備份資料。"
+- voiceover: "「DNS 紀錄」依網域列出所有解析值，以及申請人、單位、用途與清查狀態。剛剛核准的 lab 紀錄已經出現，並帶入申請單位與用途。剛核准歸屬的 api 已經屬於計算機中心。尚未歸屬的紀錄，也可以直接按「歸屬」指派給單位。選擇計算機中心並確認。只會指派這一筆，也不會改變 DNS 解析。系統管理員也可以直接新增紀錄：選擇類型、輸入名稱與 IP，儲存後立即生效。每筆紀錄都有「歷程」；「DNS 歷程」還能查看已刪除紀錄的變更經過。右上角可以匯出全部 DNS 的 CSV 檔，作為清查或備份資料。"
 - src: compositions/s05-dns.html
 
 ## Frame 6 — 第 4 章 申請規則

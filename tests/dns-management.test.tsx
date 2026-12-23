@@ -66,7 +66,7 @@ it("routes old inspection and zone URLs to the unified page while preserving aut
   await expect(InventoryPage()).rejects.toThrow("redirect:/zones");
   await expect(ZonePage({ params: Promise.resolve({ zone: "CE.NCU.EDU.TW" }), searchParams: Promise.resolve({}) })).rejects.toThrow("redirect:/zones?domain=ce.ncu.edu.tw.");
   const page = await ZonesPage({ params: Promise.resolve({}), searchParams: Promise.resolve({ domain: "ce.ncu.edu.tw." }) });
-  expect(renderToStaticMarkup(page)).toContain("DNS 管理");
+  expect(renderToStaticMarkup(page)).toContain("<h1>DNS 紀錄</h1>");
   expect(renderToStaticMarkup(page)).toContain('aria-label="清查 host.ce.ncu.edu.tw. 192.0.2.1"');
   vi.mocked(requireActor).mockResolvedValue({ id: "user", email: "user@example.com", globalRole: "USER", zoneRoles: {} });
   await expect(DnsStatusPage()).rejects.toThrow("redirect:/requests");
