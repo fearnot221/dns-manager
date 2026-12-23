@@ -1,3 +1,4 @@
+import { assignmentSchema } from "@/lib/inventory/assignment-schema";
 import { z } from "zod";
 import { dnsApplicationSchema, dnsRequestDecisionSchema, permissionSchema, recordDeleteSchema, recordMutationSchema, requestOwnershipSchema, rrsetReplaceSchema } from "@/lib/validation/api";
 import { eventDelete, eventFields, eventUpdate } from "@/lib/inspection-events/model";
@@ -85,7 +86,7 @@ const schemas: Record<string, Schema> = {
   DnsDecision: fromZod(dnsRequestDecisionSchema),
   DnsRequest: object({ id: str, operation: enumeration("CREATE", "CLAIM", "UPDATE", "DELETE"), applicationId: nullable(str), unitId: nullable(str), sourceRecordId: nullable(str), originalContent: nullable(str), originalTtl: nullable(integer), ...recordIdentity, ttl: integer, ...contact, recordPurpose: nullable(str), notes: nullable(str), status: enumeration("PENDING", "APPROVED", "REJECTED", "CANCELLED"), reviewNote: nullable(str), createdAt: dateTime, reviewedAt: nullable(dateTime), canReview: bool, user: object({ id: str, name: nullable(str), studentId: nullable(str), email: nullable(str) }, ["id"]), reviewer: nullable(object({ name: nullable(str), email: str })) }, ["id", ...Object.keys(recordIdentity), "ttl", "status", "createdAt", "canReview", "user"]),
   InventoryUpdate: fromZod(z.object({ ...inventoryIdentity, recordStatus: z.enum(recordStatuses).nullable().optional(), mode: z.enum(["metadata", "inspect", "inspect-and-metadata"]), applicantName: z.string().trim().max(100).default(""), applicantEmail: z.union([z.email(), z.literal("")]).default(""), applicantUnit: z.string().trim().max(200).default(""), applicantExtension: z.string().trim().max(30).default(""), purpose: z.string().trim().max(1000).default(""), note: z.string().trim().max(2000).default("") }).strict()),
-  InventoryAssignment: fromZod(z.object({ ...inventoryIdentity, zoneName: z.string().min(1).max(253), recordName: z.string().min(1).max(253), recordType: z.string().min(1).max(20), unitId: id }).strict()),
+  InventoryAssignment: fromZod(assignmentSchema),
   InspectionDelete: fromZod(z.object({ recordId: z.string().regex(/^[a-f0-9]{64}$/), expectedUpdatedAt: z.iso.datetime() }).strict()),
   EventFields: fromZod(eventFields),
   InspectionEvent: object({ id: str, name: str, startsOn: { type: "string", format: "date" }, endsOn: { type: "string", format: "date" }, revision: integer }),
@@ -159,7 +160,7 @@ add("/api/zones/{zone}/permissions", "post", "建立或更新使用者網域授�
 add("/api/zones/{zone}/permissions/{id}", "delete", "移除網域授權", "可管理該網域授權；最高管理員帳號受保護。", {}, { status: 204 });
 add("/api/inventory", "get", "列出可管理的 DNS 清查資料", "具有網域管理存取權；依紀錄授權過濾。", object({ records: array(ref("InventoryRecord")) }));
 add("/api/inventory", "put", "儲存歸屬資料或清查紀錄", "具有該 DNS 紀錄的管理權限。", ref("Success"), { body: ref("InventoryUpdate"), description: "mode 決定是否更新 metadata、記錄 inspect 或同時執行。expectedUpdatedAt 是最新歸屬版本，尚未保存時為 null；不相符回傳 409。" });
-add("/api/inventory/assignment", "put", "指派 DNS 所屬單位", "系統管理員。", ref("Success"), { body: ref("InventoryAssignment") });
+add("/api/inventory/assignment", "put", "指派或批次轉移 DNS 所屬單位", "系統管理員。批次轉移須指定來源單位、目標單位與每筆紀錄的版本，最多 200 筆，任一筆失敗則全部取消。", ref("Success"), { body: ref("InventoryAssignment") });
 add("/api/inventory/inspections/{id}", "delete", "刪除一筆清查歷史", "最高管理員。", ref("Success"), { body: ref("InspectionDelete") });
 add("/api/admin/inspection-events", "get", "列出清查活動", "系統管理員。", object({ events: array(ref("InspectionEvent")), today: { type: "string", format: "date" } }));
 add("/api/admin/inspection-events", "post", "建立清查活動", "系統管理員。", object({ event: ref("InspectionEvent") }), { status: 201, body: ref("EventFields"), description: "起訖日期以台北日期計算，開始不得晚於結束；活動期間不得重疊。依已儲存郵件設定，可能排入活動通知。" });

@@ -23,3 +23,13 @@ it("accepts system administrator unit assignment without caching the response", 
   expect(response.status).toBe(200); expect(response.headers.get("Cache-Control")).toBe("no-store");
   expect(assignRecordUnit).toHaveBeenCalledWith(expect.objectContaining({ id: "admin" }), input);
 });
+
+it("requires versioned transfer selections and rejects forged fields", async () => {
+  const record = { id: input.id, expectedUpdatedAt: new Date().toISOString() };
+  const transfer = { sourceUnitId: "source", unitId: "target", records: [record] };
+  for (const records of [[], [input], [{ ...record, expectedUpdatedAt: null }], Array(201).fill(record)]) {
+    expect((await PUT(request({ ...transfer, records }))).status).toBe(400);
+  }
+  expect((await PUT(request(transfer))).status).toBe(200);
+  expect(assignRecordUnit).toHaveBeenCalledWith(expect.objectContaining({ id: "admin" }), transfer);
+});

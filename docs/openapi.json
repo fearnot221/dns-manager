@@ -1939,12 +1939,12 @@
     "/api/inventory/assignment": {
       "put": {
         "operationId": "put_api_inventory_assignment",
-        "summary": "指派 DNS 所屬單位",
-        "description": "指派 DNS 所屬單位",
+        "summary": "指派或批次轉移 DNS 所屬單位",
+        "description": "指派或批次轉移 DNS 所屬單位",
         "tags": [
           "inventory"
         ],
-        "x-access": "系統管理員。",
+        "x-access": "系統管理員。批次轉移須指定來源單位、目標單位與每筆紀錄的版本，最多 200 筆，任一筆失敗則全部取消。",
         "parameters": [],
         "responses": {
           "200": {
@@ -8534,59 +8534,108 @@
         "additionalProperties": false
       },
       "InventoryAssignment": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "pattern": "^[a-f0-9]{64}$"
-          },
-          "zoneName": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 253
-          },
-          "recordName": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 253
-          },
-          "recordType": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 20
-          },
-          "content": {
-            "type": "string",
-            "maxLength": 65535
-          },
-          "expectedUpdatedAt": {
-            "anyOf": [
-              {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "id": {
                 "type": "string",
-                "format": "date-time",
-                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                "pattern": "^[a-f0-9]{64}$"
               },
-              {
-                "type": "null"
+              "zoneName": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 253
+              },
+              "recordName": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 253
+              },
+              "recordType": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 20
+              },
+              "content": {
+                "type": "string",
+                "maxLength": 65535
+              },
+              "expectedUpdatedAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "unitId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
               }
-            ]
+            },
+            "required": [
+              "id",
+              "zoneName",
+              "recordName",
+              "recordType",
+              "content",
+              "expectedUpdatedAt",
+              "unitId"
+            ],
+            "additionalProperties": false
           },
-          "unitId": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100
+          {
+            "type": "object",
+            "properties": {
+              "sourceUnitId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "unitId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "records": {
+                "minItems": 1,
+                "maxItems": 200,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "expectedUpdatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "expectedUpdatedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "sourceUnitId",
+              "unitId",
+              "records"
+            ],
+            "additionalProperties": false
           }
-        },
-        "required": [
-          "id",
-          "zoneName",
-          "recordName",
-          "recordType",
-          "content",
-          "expectedUpdatedAt",
-          "unitId"
-        ],
-        "additionalProperties": false
+        ]
       },
       "InspectionDelete": {
         "type": "object",
