@@ -31,7 +31,7 @@ describe("workspace navigation", () => {
   });
   it("separates applying from reviewing", () => {
     expect(workspaceNavigation(true, false).map((group) => group.id)).toEqual(["workflow", "applications", "review", "settings", "help"]);
-    expect(workspaceNavigation(true, false).find((group) => group.id === "review")?.items.map((item) => item.label)).toEqual(["申請審核"]);
+    expect(workspaceNavigation(true, false).find((group) => group.id === "review")?.items.map((item) => item.label)).toEqual(["申請審核", "DNS 狀態"]);
     expect(workspaceNavigation(false, false).find((group) => group.id === "applications")?.items.map((item) => item.href)).toEqual(["/dns", "/requests/new", "/requests"]);
   });
   it("keeps group IDs and routes unique", () => {

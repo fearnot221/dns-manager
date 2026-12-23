@@ -1,15 +1,17 @@
-import { recordStatusLabel } from "./record-status";
+import { recordStatusLabel, type RecordStatus } from "./record-status";
 import { matchesDnsRecord } from "@/lib/dns/search";
 import type { InventoryRecord } from "./types";
 
+export type RecordStatusFilter = RecordStatus | "ALL" | "UNSET";
 export type InventoryGroup = "applicantName" | "applicantUnit" | "purpose" | "zoneName";
 export type InventoryFilter = "all" | "unassigned" | "unreviewed" | "reviewed" | "missing";
 
 /** View-only filtering; callers supply records already authorized by the server. */
-export function groupInventory(records: InventoryRecord[], group: InventoryGroup, status: InventoryFilter, query: string) {
+export function groupInventory(records: InventoryRecord[], group: InventoryGroup, status: InventoryFilter, query: string, recordStatus: RecordStatusFilter = "ALL") {
   const groups = new Map<string, InventoryRecord[]>();
   for (const record of records) {
     const owner = record.ownership;
+    if (recordStatus !== "ALL" && (owner.recordStatus ?? "UNSET") !== recordStatus) continue;
     if (status === "unassigned" && owner.unitId) continue;
     if (status === "unreviewed" && owner.inspections.length) continue;
     if (status === "reviewed" && !owner.inspections.length) continue;

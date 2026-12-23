@@ -648,6 +648,28 @@ describe.skipIf(!url)("units with real PostgreSQL and isolated fake PowerDNS", (
     const unavailable = await unitDetail(admin, unitId, "manage");
     expect(unavailable.members).toHaveLength(3); expect(unavailable.recordsError).toContain("暫時無法取得");
   });
+  it("transfers selected DNS values atomically with source, version and pending checks", async () => {
+    const source = await sourceRecord();
+    const second = { zoneName: zone.name, recordName: zone.rrsets[0].name, recordType: "A", content: "192.0.2.99" };
+    await db.dnsRecordMetadata.create({ data: { ...second, id: recordId("local-mock", second), unitId, updatedBy: admin.email } });
+    const target = await createUnit(admin, `transfer-${crypto.randomUUID()}`, outsider.studentId!);
+    const records = (await unitDetail(editor, unitId)).records.map(({ id, expectedUpdatedAt }) => ({ id, expectedUpdatedAt }));
+    expect(records).toHaveLength(2);
+    const input = { sourceUnitId: unitId, unitId: target.unit.id, records };
+    await expect(assignRecordUnit(creator, input)).rejects.toMatchObject({ status: 403 });
+    await expect(assignRecordUnit(admin, { ...input, unitId })).rejects.toMatchObject({ status: 400 });
+    await expect(assignRecordUnit(admin, { ...input, records: [records[0], records[0]] })).rejects.toMatchObject({ status: 400 });
+    await expect(assignRecordUnit(admin, { ...input, records: [records[0], { ...records[1], expectedUpdatedAt: new Date(0).toISOString() }] })).rejects.toMatchObject({ status: 409 });
+    expect(await db.dnsRecordMetadata.count({ where: { unitId } })).toBe(2);
+    const pending = await requestUnitChange(editor, unitId, changeInput(source));
+    await expect(assignRecordUnit(admin, input)).rejects.toMatchObject({ status: 409 });
+    await reviewUnitRequest(admin, pending.id, "REJECT", "取消變更");
+    await assignRecordUnit(admin, input);
+    expect(await db.dnsRecordMetadata.count({ where: { unitId: target.unit.id, applicantUnit: target.unit.name } })).toBe(2);
+    expect(await db.auditLog.count({ where: { action: "ASSIGN_DNS_UNIT", userId: admin.id } })).toBe(2);
+    expect(powerdns.replaceRRSet).not.toHaveBeenCalled();
+    await expect(assignRecordUnit(admin, input)).rejects.toMatchObject({ status: 409 });
+  });
   it("assigns a live DNS value to a unit while preserving history, neighboring records and DNS", async () => {
     const source = await sourceRecord();
     const before = await db.dnsRecordMetadata.update({ where: { id: source.id }, data: { applicantName: "原申請人", purpose: "原用途" } });

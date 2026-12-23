@@ -9,6 +9,7 @@ import { useResource } from "@/lib/client/use-resource";
 import { requireActor } from "@/lib/auth/session";
 import { DnsManagementWorkbench } from "@/components/admin/dns-management-workbench";
 import ZonesPage from "@/app/(workspace)/zones/page";
+import DnsStatusPage from "@/app/(workspace)/dns-status/page";
 import InventoryPage from "@/app/(workspace)/inventory/page";
 import ZonePage from "@/app/(workspace)/zones/[zone]/page";
 import type { HashedRRSet } from "@/components/records/model";
@@ -68,12 +69,14 @@ it("routes old inspection and zone URLs to the unified page while preserving aut
   expect(renderToStaticMarkup(page)).toContain("DNS 管理");
   expect(renderToStaticMarkup(page)).toContain('aria-label="清查 host.ce.ncu.edu.tw. 192.0.2.1"');
   vi.mocked(requireActor).mockResolvedValue({ id: "user", email: "user@example.com", globalRole: "USER", zoneRoles: {} });
+  await expect(DnsStatusPage()).rejects.toThrow("redirect:/requests");
   await expect(InventoryPage()).rejects.toThrow("redirect:/requests");
   await expect(ZonesPage({ params: Promise.resolve({}), searchParams: Promise.resolve({}) })).rejects.toThrow("redirect:/requests");
   await expect(ZonePage({ params: Promise.resolve({ zone: "ce.ncu.edu.tw." }), searchParams: Promise.resolve({}) })).rejects.toThrow("not-found");
 });
 it("allows delegated admins only to their authorized domain deep links", async () => {
   vi.mocked(requireActor).mockResolvedValue({ id: "delegate", email: "delegate@example.com", globalRole: "USER", zoneRoles: { "ce.ncu.edu.tw.": "ADMIN" } });
+  expect(renderToStaticMarkup(await DnsStatusPage())).toContain("篩選 DNS 狀態");
   await expect(ZonePage({ params: Promise.resolve({ zone: "ee.ncu.edu.tw." }), searchParams: Promise.resolve({}) })).rejects.toThrow("not-found");
   await expect(ZonePage({ params: Promise.resolve({ zone: "ce.ncu.edu.tw." }), searchParams: Promise.resolve({}) })).rejects.toThrow("redirect:/zones?domain=ce.ncu.edu.tw.");
 });

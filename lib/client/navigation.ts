@@ -15,7 +15,7 @@ export function workspaceNavigation(admin: boolean, systemAdmin: boolean, unitAd
     { href: "/requests/new", label: "申請 DNS", icon: "apply" },
   ];
   // Keep personal history separate from the administrator review queue.
-  const review: NavItem[] = admin ? [{ href: "/requests", label: "申請審核", icon: "review" }] : [];
+  const review: NavItem[] = admin ? [{ href: "/requests", label: "申請審核", icon: "review" }, { href: "/dns-status", label: "DNS 狀態", icon: "dns" }] : [];
   applications.push({ href: admin ? "/requests/history" : "/requests", label: "申請紀錄", icon: "requests" });
   const settings: NavItem[] = [];
   if (systemAdmin) settings.push({ href: "/admin/application-policy", label: "申請規則", icon: "settings" });

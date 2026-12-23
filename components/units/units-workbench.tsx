@@ -1,5 +1,6 @@
 "use client";
 import { useFormDraft, type FormDrafts } from "@/lib/client/form-draft";
+import { zoneCategory } from "@/lib/dns/zone-category";
 import { matchesDnsRecord } from "@/lib/dns/search";
 import { InspectionStatusField } from "@/components/records/inspection-status-field";
 import { recordStatusLabel } from "@/lib/inventory/record-status";
@@ -49,7 +50,7 @@ export function UnitsWorkbench({ systemAdmin, mode = "manage" }: { systemAdmin: 
     {loading && !data && <LoadingPanel label="正在載入單位…" />}
     {error && <ResourceError message={error} retry={reload} />}
     {!!data && !error && !units.length && <div className="card"><EmptyState title={mode === "manage" ? "尚無可管理的單位" : "尚未加入單位"} description={mode === "manage" && systemAdmin ? "可先建立單位，之後再透過帳號指定管理人或新增使用者。" : mode === "manage" ? "目前單位未授予管理權限。若你管理其他單位，請切換至該單位的工作區。" : "請將帳號提供給單位管理員，由管理員將你加入單位。"} /></div>}
-    {!error && active && <div ref={layout} style={{ minHeight: minimumHeight }} className={units.length > 1 ? "unit-layout" : "unit-layout unit-layout-single"}>{units.length > 1 && <UnitSelector units={units} activeId={active.id} onSelect={selectUnit} />}<UnitDetail key={active.id} id={active.id} mode={mode} onMembershipChanged={async () => { await reload(); router.refresh(); }} /></div>}
+    {!error && active && <div ref={layout} style={{ minHeight: minimumHeight }} className={units.length > 1 ? "unit-layout" : "unit-layout unit-layout-single"}>{units.length > 1 && <UnitSelector units={units} activeId={active.id} onSelect={selectUnit} />}<UnitDetail units={units} key={active.id} id={active.id} mode={mode} onMembershipChanged={async () => { await reload(); router.refresh(); }} /></div>}
     {creating && <UnitEntryDialog onClose={() => setCreating(false)} onSaved={async (result) => { setCreating(false); setSelected(result.unit.id); toast.success("已建立單位"); await reload(); router.refresh(); }} />}
   </>;
 }
@@ -91,7 +92,7 @@ function UnitEntryDialog({ onClose, onSaved }: { onClose: () => void; onSaved: (
   }}>{(error, errorId) => <><label>單位名稱<input name="name" required maxLength={100} aria-invalid={!!error} aria-describedby={error ? errorId : undefined} /></label><label>所屬系所／組別<Select name="department" aria-label="所屬系所／組別" options={departmentOptions} /></label><UnitProfileFields error={error} errorId={errorId} /><label>管理人帳號（選填）<input name="managerStudentId" maxLength={100} autoComplete="off" spellCheck={false} aria-invalid={!!error} aria-describedby={error ? errorId : undefined} /></label></>}</ActionDialog>;
 }
 
-function UnitDetail({ id, mode, onMembershipChanged }: { id: string; mode: "dns" | "manage"; onMembershipChanged: () => Promise<void> }) {
+function UnitDetail({ units, id, mode, onMembershipChanged }: { units: Unit[]; id: string; mode: "dns" | "manage"; onMembershipChanged: () => Promise<void> }) {
   const workspace = useUnitWorkspace();
   const { data, loading, error, reload } = useResource<Detail>(`/api/units/${encodeURIComponent(id)}?view=${mode}`);
   const [query, setQuery] = useState("");
@@ -99,6 +100,8 @@ function UnitDetail({ id, mode, onMembershipChanged }: { id: string; mode: "dns"
   const [deletion, setDeletion] = useState<UnitRecord | null>(null);
   const [inspectionDrafts] = useState<FormDrafts>(() => new Map());
   const [inspection, setInspection] = useState<UnitRecord | null>(null);
+  const [selectedRecords, setSelectedRecords] = useState<UnitRecord[]>([]);
+  const [transferring, setTransferring] = useState(false);
   const [deletingUnit, setDeletingUnit] = useState(false);
   const [editingProfile, setEditingProfile] = useState(false);
   const [assigning, setAssigning] = useState(false);
@@ -122,9 +125,41 @@ function UnitDetail({ id, mode, onMembershipChanged }: { id: string; mode: "dns"
     await onMembershipChanged(); await reload();
   }}>{(error, errorId) => <UnitProfileFields unit={data.unit} systemAdmin={data.systemAdmin} error={error} errorId={errorId} />}</ActionDialog>;
   if (data.unit.status !== "APPROVED") return <section className="unit-detail">{summary(statusLabels[data.unit.status], unitControls, <p role="status" className="field-help">此單位未啟用，無法加入或申請 DNS。</p>)}{unitDialog}{profileDialog}</section>;
+  const targets = units.filter(unit => unit.id !== id && unit.status === "APPROVED");
   const records = data.records.filter((record) => matchesDnsRecord(query, record.recordName, record.zoneName, [record.recordType, record.content, record.purpose, recordStatusLabel(record.recordStatus)]));
-  return <section className="unit-detail">{mode === "dns" ? summary(unitRoleLabels[workspace.active?.role ?? "EDITOR"], <div className="unit-actions">{data.canApply && <Link className="button primary" href="/requests/new">申請 DNS</Link>}<Link className="button" href="/requests/history">申請紀錄</Link></div>) : summary(`${statusLabels.APPROVED}${pending.length ? ` · ${pending.length} 位待加入` : ""}`, unitControls)}{unitDialog}{profileDialog}{(mode === "dns" || data.systemAdmin) && <div className="card unit-panel"><div className="unit-heading"><div><h2>DNS 紀錄</h2><p>{data.records.length} 筆目前有效的 DNS{mode === "manage" ? " · 僅供查看" : ""}</p></div><button className="button" aria-label="重新載入 DNS" onClick={() => void reload()}><RefreshCw size={16} aria-hidden="true" /></button></div><div className="filter-input unit-search"><Search size={15} aria-hidden="true" /><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape" && query) { event.preventDefault(); setQuery(""); } }} placeholder="搜尋名稱、類型、解析內容或用途" aria-label="搜尋 DNS" />{query && <button type="button" className="search-clear" aria-label="清除搜尋" onClick={() => setQuery("")}><X size={15} /></button>}</div>
-    <ScrollRegion label="單位 DNS 紀錄" className="unit-record-scroll"><table className="unit-table"><thead><tr><th scope="col">名稱／類型</th><th scope="col">解析內容</th><th scope="col">用途</th><th scope="col">狀態</th>{mode === "dns" && <th scope="col">操作</th>}</tr></thead><tbody>{records.map((record) => <tr key={record.id}><td><strong>{record.recordName}</strong><small>{record.recordType} · TTL {record.ttl}s{record.disabled ? " · 已停用" : ""}</small></td><td><code>{record.content}</code></td><td>{record.purpose || "—"}</td><td>{recordStatusLabel(record.recordStatus)}</td>{mode === "dns" && <td><div className="unit-actions unit-row-actions"><button className="button compact" onClick={() => setInspection(record)}>{record.inspectionLocked ? "待審核 · 查看清查" : "清查"}</button>{!record.inspectionLocked && data.canApply && ["A", "AAAA", "CNAME", "MX", "TXT", "SRV", "CAA", "PTR"].includes(record.recordType) && <><button className="button compact" onClick={() => setChange(record)}>申請變更</button><button className="button compact danger" onClick={() => setDeletion(record)}>申請刪除</button></>}</div></td>}</tr>)}</tbody></table></ScrollRegion>
+  return <section className="unit-detail">{mode === "dns" ? summary(unitRoleLabels[workspace.active?.role ?? "EDITOR"], <div className="unit-actions">{data.canApply && <Link className="button primary" href="/requests/new">申請 DNS</Link>}<Link className="button" href="/requests/history">申請紀錄</Link></div>) : summary(`${statusLabels.APPROVED}${pending.length ? ` · ${pending.length} 位待加入` : ""}`, unitControls)}{unitDialog}{profileDialog}{(mode === "dns" || data.systemAdmin) && <div className="card unit-panel"><div className="unit-heading"><div><h2>DNS 紀錄</h2><p>{data.records.length} 筆目前有效的 DNS</p></div>
+    <div className="unit-actions">
+      {manageUnit && selectedRecords.length > 0 && <button className="button" onClick={() => setSelectedRecords([])}>清除選取</button>}
+      {manageUnit && <button className="button primary" disabled={!selectedRecords.length || !targets.length || loading} onClick={() => setTransferring(true)}>轉移 DNS（{selectedRecords.length}）</button>}
+      <button className="button" aria-label="重新載入 DNS" onClick={() => { setSelectedRecords([]); void reload(); }}><RefreshCw size={16} aria-hidden="true" /></button>
+    </div></div>
+    {manageUnit && <p className="field-help">{targets.length ? "勾選要轉移的 DNS，每次最多 200 筆。搜尋時會保留已選項目。" : "目前沒有其他已啟用的目標單位。"}</p>}
+    <div className="filter-input unit-search"><Search size={15} aria-hidden="true" /><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape" && query) { event.preventDefault(); setQuery(""); } }} placeholder="搜尋名稱、類型、解析內容或用途" aria-label="搜尋 DNS" />{query && <button type="button" className="search-clear" aria-label="清除搜尋" onClick={() => setQuery("")}><X size={15} /></button>}</div>
+    <ScrollRegion label="單位 DNS 紀錄" className="unit-record-scroll"><table className="unit-table"><thead><tr>{manageUnit && <th scope="col">選取</th>}<th scope="col">名稱／類型</th><th scope="col">解析內容</th><th scope="col">用途</th><th scope="col">狀態</th>{mode === "dns" && <th scope="col">操作</th>}</tr></thead><tbody>{records.map((record) => <tr key={record.id}>
+      {manageUnit && <td>{record.inspectionLocked ? "待審核" : zoneCategory(record.zoneName) !== "forward" ? "反解" :
+        <input type="checkbox" aria-label={`選取 ${record.recordName} ${record.recordType} ${record.content}`}
+          checked={selectedRecords.some(item => item.id === record.id)}
+          disabled={!targets.length || loading || selectedRecords.length >= 200 && !selectedRecords.some(item => item.id === record.id)}
+          onChange={event => setSelectedRecords(event.target.checked ? [...selectedRecords, record] : selectedRecords.filter(item => item.id !== record.id))} />
+      }</td>}
+      <td><strong>{record.recordName}</strong><small>{record.recordType} · TTL {record.ttl}s{record.disabled ? " · 已停用" : ""}</small></td><td><code>{record.content}</code></td><td>{record.purpose || "—"}</td><td>{recordStatusLabel(record.recordStatus)}</td>{mode === "dns" && <td><div className="unit-actions unit-row-actions"><button className="button compact" onClick={() => setInspection(record)}>{record.inspectionLocked ? "待審核 · 查看清查" : "清查"}</button>{!record.inspectionLocked && data.canApply && ["A", "AAAA", "CNAME", "MX", "TXT", "SRV", "CAA", "PTR"].includes(record.recordType) && <><button className="button compact" onClick={() => setChange(record)}>申請變更</button><button className="button compact danger" onClick={() => setDeletion(record)}>申請刪除</button></>}</div></td>}</tr>)}</tbody></table></ScrollRegion>
+    {manageUnit && transferring && <ActionDialog title="轉移 DNS" description={`將「${data.unit.name}」的 ${selectedRecords.length} 筆 DNS 歸屬轉給指定單位。解析內容和清查歷史會保留。`} label="確認轉移" onClose={() => setTransferring(false)} submit={async form => {
+      const unitId = form.get("unitId");
+      if (!unitId) throw new Error("請選擇目標單位。");
+      await apiRequest("/api/inventory/assignment", jsonRequest("PUT", {
+        sourceUnitId: id, unitId, records: selectedRecords.map(({ id, expectedUpdatedAt }) => ({ id, expectedUpdatedAt })),
+      }));
+      setTransferring(false);
+      setSelectedRecords([]);
+      toast.success(`已轉移 ${selectedRecords.length} 筆 DNS 至「${targets.find(unit => unit.id === unitId)?.name}」`);
+      await reload();
+    }}>
+      <label>目標單位<Select name="unitId" aria-label="目標單位" defaultValue="" required options={[
+        { value: "", label: "請選擇目標單位", disabled: true },
+        ...targets.map(unit => ({ value: unit.id, label: unit.name })),
+      ]} /></label>
+      <ul>{selectedRecords.map(record => <li className="unit-wrap" key={record.id}>{record.recordName} · {record.recordType} · {record.content}</li>)}</ul>
+    </ActionDialog>}
     {data.recordsError && <p className="form-error" role="alert">{data.recordsError}</p>}
     {!records.length && !data.recordsError && <EmptyState title={query ? "沒有符合條件的 DNS" : "尚無單位 DNS"} />}</div>}
     {mode === "manage" && data.role === "ADMIN" && <div className="card unit-panel"><div className="unit-heading"><h2><Users size={18} aria-hidden="true" />使用者管理</h2><div className="unit-actions">{mode === "manage" && data.systemAdmin && <button className="button" onClick={() => setAssigning(true)}>指定單位管理人</button>}{data.role === "ADMIN" && <button className="button" onClick={() => setAllowlist({})}>新增使用者</button>}</div></div><p className="description">成員可清查及送出申請；管理員另可管理成員。</p>{!data.members.length && <p className="field-help unit-empty">尚無已登入的成員。</p>}<ul className="unit-members">{data.members.map((member) => <li key={member.userId}><span><strong>{member.label}</strong><small>{member.studentId && member.studentId !== member.label ? `${member.studentId} · ` : ""}{unitRoleLabels[member.role]}{member.disabled ? " · 帳號已停用" : ""}</small></span>{data.role === "ADMIN" && <button className="button" aria-label={`管理 ${member.studentId || member.label} 的單位權限`} onClick={() => setManage(member)}>管理權限</button>}</li>)}</ul>{pending.length > 0 && <section className="unit-pending" aria-labelledby={`unit-pending-${id}`}><h3 id={`unit-pending-${id}`}>待加入的使用者</h3><p className="description">以下使用者尚未登入，登入後會依指定角色自動加入單位。</p><ul className="unit-members">{pending.map((entry) => <li key={entry.studentId}><span><strong>{entry.studentId}</strong><small>{`${unitRoleLabels[entry.role ?? "EDITOR"]} · 等待使用者登入`}</small></span><button className="button" aria-label={`移除使用者 ${entry.studentId}`} onClick={() => setAllowlist({ studentId: entry.studentId })}>移除</button></li>)}</ul></section>}</div>}
