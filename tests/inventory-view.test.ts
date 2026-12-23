@@ -37,3 +37,13 @@ it("searches current record status by its visible label", () => {
   expect(groupInventory([deprecated], "zoneName", "all", "棄用")[0][1]).toEqual([deprecated]);
   expect(groupInventory([deprecated], "zoneName", "all", "使用中")).toEqual([]);
 });
+
+it("filters current DNS status independently of the DNS disabled flag, search and inspection history", () => {
+  const reserved = { ...record, disabled: true, ownership: { ...record.ownership, recordStatus: "RESERVED" } };
+  const records = [record, reserved];
+  expect(groupInventory(records, "zoneName", "unreviewed", "lab", "RESERVED")[0][1]).toEqual([reserved]);
+  expect(groupInventory(records, "zoneName", "all", "", "UNSET")[0][1]).toEqual([record]);
+  expect(groupInventory(records, "zoneName", "all", "", "DISABLED")).toEqual([]);
+  expect(groupInventory(records, "zoneName", "reviewed", "", "RESERVED")).toEqual([]);
+  expect(groupInventory(records, "zoneName", "all", "absent", "RESERVED")).toEqual([]);
+});
